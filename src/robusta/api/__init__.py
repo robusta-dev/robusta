@@ -13,7 +13,6 @@ from robusta.core.discovery.resource_names import ResourceNameLister
 from robusta.core.discovery.utils import k8s_pod_limits, k8s_pod_requests
 from robusta.core.model.base_params import (
     ActionParams,
-    AIInvestigateParams,
     AlertResourceGraphEnricherParams,
     ChartValuesFormat,
     CustomGraphEnricherParams,
@@ -186,7 +185,7 @@ from robusta.core.reporting.consts import (
 from robusta.core.reporting.charts import BarChart, ChartStyle, TreemapChart, XYChart
 from robusta.core.reporting.custom_rendering import RendererType, charts_style, render_value
 from robusta.core.reporting.finding_subjects import KubeObjFindingSubject, PodFindingSubject
-from robusta.core.reporting.holmes import HolmesRequest, HolmesResult, HolmesResultsBlock
+from robusta.core.reporting.holmes import HolmesResult, HolmesResultsBlock
 from robusta.core.schedule.model import (
     DynamicDelayRepeat,
     FixedDelayRepeat,

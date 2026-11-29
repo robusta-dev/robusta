@@ -84,7 +84,7 @@ def test_connection_params_come_from_configuration(param, stream):
     params = {param: "from-request", "prometheus_additional_headers": {"X-Scope-OrgID": "a"}}
     if stream:
         action_def.from_params_func.return_value = None
-        handler.run_external_stream_action("holmes_chat", params, ws=MagicMock())
+        handler.run_external_stream_action("stream_action", params, ws=MagicMock())
     else:
         handler.run_external_action("get_silences", params, sinks=None)
     action_def.from_params_parameter_class.assert_called_once_with(
