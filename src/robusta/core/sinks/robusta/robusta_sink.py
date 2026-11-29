@@ -101,6 +101,7 @@ class RobustaSink(SinkBase, EventHandler):
         self.__discovery_period_sec = DISCOVERY_PERIOD_SEC
         self.prometheus_real_status_reported = False
         self.__errors = []
+        self.__holmes_requires_credentials = False
         self.__prometheus_discovery_util = PrometheusDiscoveryUtils(
             discovery_period_sec=self.__discovery_period_sec, registry=registry
         )
@@ -514,11 +515,12 @@ class RobustaSink(SinkBase, EventHandler):
         global_config = self.get_global_config()
         params: HolmesParams = HolmesParams(**global_config)
         holmes_url = HolmesDiscovery().find_holmes_url(params.holmes_url)
-        if not holmes_url:
+        if not holmes_url or self.__holmes_requires_credentials:
             return None
 
         try:
             res = requests.get(f"{holmes_url}{HolmesDiscovery.MODEL_NAME_URL}")
+            self.__holmes_requires_credentials = res.status_code == 401
             res.raise_for_status()
             model_name = res.json()["model_name"]
             return model_name
