@@ -103,10 +103,9 @@ spec:
             valueFrom:
               fieldRef:
                 fieldPath: metadata.namespace
-          {{- if not .Values.monitorHelmReleases }}
+          # keeps runner images older than this chart from listing Secrets during discovery
           - name: DISABLE_HELM_MONITORING
             value: "True"
-          {{- end }}
           {{- if .Values.enableHolmesGPT }}
           - name: HOLMES_ENABLED
             value: "True"
@@ -125,9 +124,19 @@ spec:
             value: {{ .Values.global.clusterDomain }}
           - name: SET_KRR_SECURITY_CONTEXT
             value: {{ .Values.runner.setKRRSecurityContext | quote }}
+          {{- range $flag, $enabled := .Values.runner.rbac }}
+          {{- if or (hasPrefix "enable" $flag) (hasPrefix "disable" $flag) }}
+          - name: {{ $flag | snakecase | upper }}
+            value: {{ $enabled | quote }}
+          {{- end }}
+          {{- end }}
           {{- if .Values.openshift.enabled }}
           - name: IS_OPENSHIFT
             value: "True"
+          {{- end }}
+          {{- if include "robusta.krrCronJobEnabled" . }}
+          - name: KRR_CRONJOB_ENABLED
+            value: "true"
           {{- end }}
           {{- if .Values.argoRollouts }}
           - name: ARGO_ROLLOUTS

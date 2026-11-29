@@ -83,10 +83,16 @@ Or to monitor all resources in an API group:
           - "list"
           - "get"
 
-Default CRD Permissions 
+.. _crd-permissions:
+
+Built-in CRD Permissions
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Robusta includes read-only permissions for common Kubernetes operators and tools by default. These can be individually enabled or disabled:
+Robusta includes read-only permissions for common Kubernetes operators and tools. All are disabled by default. Enable the ones you use:
+
+.. note::
+
+    We recommend keeping these disabled, to keep Robusta's privileges minimal.
 
 .. code-block:: yaml
 
@@ -100,21 +106,19 @@ Robusta includes read-only permissions for common Kubernetes operators and tools
         istio: true            # Istio service mesh
         gatewayApi: true       # Kubernetes Gateway API
         velero: true           # Velero backup/restore
-        externalSecrets: true  # External Secrets Operator
 
 
 Applying the Configuration
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. Update your ``values.yaml`` file with the desired configuration
+1. Add the desired configuration to the Helm values file you installed Robusta with (typically ``generated_values.yaml``), keeping your existing settings. If you lost that file, you can :ref:`extract it from the cluster <where-is-generated-values>`.
 2. Apply the changes using Helm:
 
 .. code-block:: bash
 
     helm upgrade robusta robusta/robusta \
-      --values values.yaml \
-      --namespace robusta \
-      --reuse-values
+      --values generated_values.yaml \
+      --namespace robusta
 
 Automatic Configuration with Holmes AI
 ---------------------------------------
@@ -143,7 +147,7 @@ Using Holmes to Generate Configuration
     Prepare my config
 
 3. Holmes will analyze your cluster and generate a complete configuration including all CRDs
-4. Copy the generated configuration and add it to your ``values.yaml``
+4. Copy the generated configuration and add it to the Helm values file you installed Robusta with (typically ``generated_values.yaml``)
 5. Apply the configuration using Helm as described above
 
 .. tip::

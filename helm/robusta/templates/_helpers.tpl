@@ -45,6 +45,18 @@ dnsPolicy: ClusterFirst
 {{- end -}}
 {{- end -}}
 
+{{- define "robusta.krrCronJobEnabled" -}}
+{{- $hasRobustaSink := false }}
+{{- range .Values.sinksConfig }}
+{{- $hasRobustaSink = or $hasRobustaSink .robusta_sink }}
+{{- end }}
+{{- $cronJobEnabled := .Values.runner.krrCronJob.enabled }}
+{{- if kindIs "invalid" $cronJobEnabled }}
+{{- $cronJobEnabled = and .Values.enablePlatformPlaybooks (not .Values.runner.rbac.disableCreateFromServiceAccount) }}
+{{- end }}
+{{- if and (dig "enabled" true .Values.runner) $cronJobEnabled (not (has "WeeklyKRRScan" .Values.disabledPlaybooks)) $hasRobustaSink }}true{{ end -}}
+{{- end -}}
+
 {{ define "robusta.configfile" -}}
 playbook_repos:
 {{ toYaml .Values.playbookRepos | indent 2 }}
@@ -88,8 +100,25 @@ global_config:
 alert_relabel:
 {{ toYaml  .Values.alertRelabel | indent 2 }}
 
+{{- $rbac := .Values.runner.rbac }}
+{{- $lightActions := .Values.lightActions }}
+{{- if not $rbac.enablePodDelete }}
+{{- $lightActions = without $lightActions "delete_pod" }}
+{{- end }}
+{{- if not $rbac.enableJobDelete }}
+{{- $lightActions = without $lightActions "delete_job" }}
+{{- end }}
+{{- if not $rbac.enableNodeEdit }}
+{{- $lightActions = without $lightActions "drain" "cordon" "uncordon" }}
+{{- end }}
+{{- if not $rbac.enablePodEvict }}
+{{- $lightActions = without $lightActions "drain" }}
+{{- end }}
 light_actions:
-{{ toYaml  .Values.lightActions | indent 2 }}
+{{ toYaml $lightActions | indent 2 }}
+
+command_actions:
+{{ toYaml .Values.commandActions | indent 2 }}
 
 active_playbooks:
 {{- if .Values.playbooks }}
@@ -97,10 +126,6 @@ active_playbooks:
 {{- end }}
 
 {{- $disabledPlaybooks := .Values.disabledPlaybooks }}
-{{- if .Values.runner.rbac.disableCreateFromServiceAccount }}
-{{- /* these playbooks create pods/jobs */}}
-{{- $disabledPlaybooks = concat $disabledPlaybooks (list "NodeFSSpaceAlerts" "WeeklyKRRScan") }}
-{{- end }}
 
 {{- $priorityPlaybooks := .Values.priorityBuiltinPlaybooks }}
 {{- $enabledPriorityPlaybooks := list }}

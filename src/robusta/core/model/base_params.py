@@ -270,6 +270,45 @@ class NamespacedResourcesParams(ActionParams):
     namespace: str
 
 
+# Parameters taken from the runner's configuration only, never from the parameters of an individual action request.
+CONFIG_ONLY_PARAMS = frozenset(
+    {
+        # identity and metadata of the pods the runner creates
+        "serviceAccountName",
+        "service_account_name",
+        "custom_annotations",
+        # command line arguments of the KRR and Popeye scan jobs
+        "krr_args",
+        "popeye_args",
+        "args",
+        # simulated alerts take their query link from the configuration
+        "generator_url",
+        # where the runner connects to Prometheus, AlertManager, Grafana and Holmes, and with which credentials
+        "prometheus_url",
+        "prometheus_url_query_string",
+        "prometheus_auth",
+        "prometheus_graphs_overrides",
+        "alertmanager_url",
+        "alertmanager_flavor",
+        "alertmanager_auth",
+        "alertmanager_additional_headers",
+        "grafana_url",
+        "grafana_api_key",
+        "holmes_url",
+    }
+)
+
+
+def drop_config_only_params(action_params: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Remove the parameters an action request may not set, so the configured values apply."""
+    if not action_params:
+        return action_params
+    dropped = sorted(CONFIG_ONLY_PARAMS.intersection(action_params))
+    if dropped:
+        logging.warning(f"Ignoring action request parameters that are taken from the configuration only: {dropped}")
+    return {name: value for name, value in action_params.items() if name not in CONFIG_ONLY_PARAMS}
+
+
 class PodRunningParams(ActionParams):
     """
     :var custom_annotations: custom annotations to be used for the running pod/job
@@ -301,16 +340,6 @@ class FindingKeyParams(ActionParams):
     """
 
     finding_key: str = "DEFAULT"
-
-
-class BashParams(PodRunningParams):
-    """
-    :var bash_command: Bash command to execute on the target.
-
-    :example bash_command: ls -l /etc/data/db
-    """
-
-    bash_command: str
 
 
 class PrometheusParams(ActionParams):
@@ -496,18 +525,6 @@ class GrafanaAnnotationParams(GrafanaParams):
     custom_tags: List[str] = None
 
 
-class ProcessParams(PodRunningParams):
-    """
-    :var process_substring: process name (or substring).
-    :var pid: pid
-    :var interactive: if more than one process matches, interactively ask which process to choose.
-    """
-
-    process_substring: str = ""
-    pid: int = None
-    interactive: bool = True
-
-
 class EventEnricherParams(ActionParams):
     max_events: int = 8
     included_types: List[str] = ["Warning", "Normal"]
@@ -551,7 +568,6 @@ class OomKillParams(OOMGraphEnricherParams, PodRunningParams):
     attach_logs: Optional[bool] = False
     container_memory_graph: Optional[bool] = False
     node_memory_graph: Optional[bool] = False
-    dmesg_log: Optional[bool] = False
 
     def __init__(
         self,
