@@ -190,10 +190,11 @@ The list reflects the images pulled by the chart at the versions shipped in the 
     supabase/gotrue:v2.189.0
     supabase/postgres-meta:v0.96.5
     supabase/studio:2026.05.11-sha-5a5099a
+    nginx:1.28-alpine                   # studio front proxy
     postgrest/postgrest:v14.6
     kong:3.9.1
     postgres:15-alpine                  # realtime schema-init container
-    busybox:1.37                        # init containers for rest/meta/migration
+    busybox:1.37                        # init containers for rest/studio/migration
 
 **Optional images** (only if the corresponding feature is enabled)
 
