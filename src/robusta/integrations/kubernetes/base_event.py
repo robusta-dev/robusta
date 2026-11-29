@@ -29,7 +29,8 @@ class K8sBaseChangeEvent(ExecutionBaseEvent):
         return Finding(
             title=title,
             aggregation_key="GenericChange",
-            subject=self.get_subject(),
+            # concrete events override get_subject() and read self.obj without checking it
+            subject=self.get_subject() if getattr(self.obj, "metadata", None) else ExecutionBaseEvent.get_subject(self),
             source=self.get_source(),
         )
 
