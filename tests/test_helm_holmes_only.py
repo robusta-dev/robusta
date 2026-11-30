@@ -19,7 +19,8 @@ pytestmark = pytest.mark.skipif(shutil.which("helm") is None, reason="helm binar
 # Pinned so the output doesn't depend on the helm client's default Kubernetes version.
 BASE_ARGS = ["--namespace", "robusta", "--kube-version", "1.30.0"]
 
-HOLMES_ARGS = ["-f", str(HOLMES_VALUES)]
+# The key is pinned because the chart generates a new one on every render.
+HOLMES_ARGS = ["-f", str(HOLMES_VALUES), "--set", "holmes.apiAuth.apiKey=test-key"]
 HOLMES_ONLY_ARGS = HOLMES_ARGS + ["--set", "runner.enabled=false"]
 
 RUNNER_ONLY_KINDS_AND_NAMES = ["-runner", "kubewatch", "forwarder"]
