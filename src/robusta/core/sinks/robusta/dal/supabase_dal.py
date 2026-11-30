@@ -220,7 +220,6 @@ class SupabaseDal(AccountResourceFetcher):
         )
         self.__connect(options)
         self.patch_postgrest_execute()
-        self.client.auth.on_auth_state_change(self.__update_token_patch)
         self.sink_name = sink_name
         self.persist_events = persist_events
         self.signing_key = signing_key
@@ -242,6 +241,7 @@ class SupabaseDal(AccountResourceFetcher):
 
     def __login(self, api_key: str, options: ClientOptions):
         client = create_client(self.url, api_key, options)
+        client.auth.on_auth_state_change(lambda event, session: self.__update_token_patch(client, event, session))
         self.__apply_auth_client_timeout(client)
         # Set after the client is built, so that the auth client keeps an HTTP client of its own.
         client.options.httpx_client = self.__http_client
@@ -990,10 +990,12 @@ class SupabaseDal(AccountResourceFetcher):
             logging.exception(f"Failed to set account resource status to {status_type}")
             raise
 
-    def __update_token_patch(self, event, session):
+    def __update_token_patch(self, client: Client, event, session):
         logging.debug(f"Event {event}, Session {session}")
-        if session and event == "TOKEN_REFRESHED":
-            self.client.postgrest.auth(session.access_token)
+        # A client that was replaced can still refresh, and its token is not for the client in use.
+        # A client that is still signing in is not in use yet; __sign_in_once sets its token.
+        if client is getattr(self, "client", None) and session and event == "TOKEN_REFRESHED":
+            client.postgrest.auth(session.access_token)
 
     def set_cluster_active(self, active: bool) -> None:
         try:

@@ -78,7 +78,7 @@ class FakeSupabase:
                 if self.sign_in_status != 200:
                     return httpx.Response(self.sign_in_status, json={"code": 400, "msg": "sign-in failed"})
                 access = _jwt()
-                self.token_owner[access] = json.loads(request.content)["email"]
+                self.token_owner[access] = json.loads(request.content).get("email")
                 if self.issue_valid_tokens:
                     self.valid_tokens.add(access)
                 return httpx.Response(
@@ -201,6 +201,20 @@ def test_builder_created_before_a_reconnect_still_succeeds(dal, fake):
 
     assert query.execute().data == [{"id": 1}]
     assert fake.password_grants == 2
+
+
+def test_refresh_of_a_replaced_client_does_not_change_the_token_in_use(dal, fake):
+    replaced_client = dal.client
+    fake.expire_all()
+    dal.client.table("Issues").select("*").execute()
+    assert dal.client is not replaced_client
+    token_in_use = _bearer(dal)
+
+    replaced_client.auth.refresh_session()
+    fake.rest_calls.clear()
+    dal.client.table("Issues").select("*").execute()
+
+    assert [token for token, _ in fake.rest_calls] == [token_in_use]
 
 
 def test_jwt_error_on_the_retry_is_raised_not_looped(dal, fake):
