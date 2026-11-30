@@ -41,6 +41,7 @@ from robusta.core.reporting.base import Finding
 from robusta.core.reporting.blocks import EventsBlock, EventsRef, ScanReportBlock, ScanReportRow
 from robusta.core.reporting.consts import EnrichmentAnnotation, ScanState, ScanType
 from robusta.core.sinks.robusta.dal.model_conversion import ModelConversion
+from robusta.runner.process_setup import stop_runner
 from robusta.core.sinks.robusta.rrm.account_resource_fetcher import AccountResourceFetcher
 from robusta.core.sinks.robusta.rrm.types import (
     AccountResource,
@@ -271,7 +272,14 @@ class SupabaseDal(AccountResourceFetcher):
                     if exc.code == "PGRST301" or "expired" in message.lower():
                         # JWT expired. Sign in again and retry the query
                         logging.error("JWT token expired/invalid, signing in to Supabase again")
-                        self.__connect(self.options)
+                        try:
+                            self.__connect(self.options)
+                        except Exception:
+                            # The runner does not continue without a sign-in. Stop it, as a failed
+                            # sign-in at startup does, so that it starts again with a new sign-in.
+                            logging.error("Supabase sign-in failed, exiting.", exc_info=True)
+                            stop_runner()
+                            raise
                         # The request keeps the headers it was built with.
                         headers = self.client.options.headers
                         _self.request.headers.update(

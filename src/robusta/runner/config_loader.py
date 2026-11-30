@@ -3,7 +3,6 @@ import importlib.util
 import logging
 import os
 import pkgutil
-import signal
 import subprocess
 import sys
 import tarfile
@@ -41,6 +40,7 @@ from robusta.integrations.scheduled.playbook_scheduler_manager_impl import Playb
 from robusta.integrations.scheduled.trigger import ScheduledTriggerEvent
 from robusta.model.config import PlaybooksRegistry, PlaybooksRegistryImpl, Registry, SinksRegistry
 from robusta.model.playbook_definition import PlaybookDefinition
+from robusta.runner.process_setup import stop_runner
 from robusta.utils.archive import safe_extract_tar
 from robusta.utils.cluster_provider_discovery import cluster_provider
 from robusta.utils.file_system_watcher import FileSystemWatcher
@@ -282,9 +282,7 @@ class ConfigLoader:
                     "Error (re)loading playbooks/related resources, exiting.",
                     exc_info=print_exception,
                 )
-                # Kill the whole process group (which means this process and all of its descendant
-                # processes). The rest of the runner shutdown happens in robusta.runner.process_setup.
-                os.killpg(os.getpgid(0), signal.SIGTERM)
+                stop_runner()
 
     @classmethod
     def __prepare_runtime_config(

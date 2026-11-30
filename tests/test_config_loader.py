@@ -1,9 +1,12 @@
 import io
 import os
+import signal
 import tarfile
+import threading
 
 import pytest
 
+from robusta.runner import config_loader, process_setup
 from robusta.runner.config_loader import ConfigLoader
 from robusta.utils.archive import UnsafeArchiveError, safe_extract_tar
 
@@ -102,3 +105,31 @@ def test_safe_extract_allows_normal_package(tmp_path):
 
     assert os.path.isfile(dest / "pkg" / "__init__.py")
     assert (dest / "pkg" / "sub" / "mod.py").read_text() == "x = 1\n"
+
+
+def test_failed_reload_stops_the_runner(monkeypatch):
+    """A failure while (re)loading the config, such as a failed sink sign-in, stops the runner."""
+    stops = []
+    monkeypatch.setattr(config_loader, "stop_runner", lambda: stops.append(True))
+    loader = ConfigLoader.__new__(ConfigLoader)
+    loader.reload_lock = threading.RLock()
+    loader.config_file_path = "/no/such/active_playbooks.yaml"
+
+    def fail(path):
+        raise RuntimeError("sign-in failed")
+
+    loader._ConfigLoader__load_runner_config = fail
+
+    loader._ConfigLoader__reload_playbook_packages("test")
+
+    assert stops == [True]
+
+
+def test_stop_runner_signals_its_own_process_group(monkeypatch):
+    calls = []
+    monkeypatch.setattr(process_setup.os, "getpgid", lambda pid: 4242)
+    monkeypatch.setattr(process_setup.os, "killpg", lambda group, sig: calls.append((group, sig)))
+
+    process_setup.stop_runner()
+
+    assert calls == [(4242, signal.SIGTERM)]

@@ -1,4 +1,5 @@
 import os
+import signal
 import sys
 import logging
 
@@ -24,6 +25,13 @@ def process_setup():
             sys.exit(1)
 
         # Child process; create a process group to conveniently terminate the process
-        # along with subprocesses if need be via killpg. Currently the only use is in
-        # robusta.runner.config_loader.ConfigLoader.__reload_playbook_packages.
+        # along with subprocesses if need be via killpg. See stop_runner.
         os.setpgrp()
+
+
+def stop_runner():
+    """Stop the runner: this process and all of its descendant processes.
+
+    The rest of the shutdown happens in process_setup, where the parent process exits too.
+    """
+    os.killpg(os.getpgid(0), signal.SIGTERM)

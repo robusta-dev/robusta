@@ -40,6 +40,7 @@ class FakeSupabase:
         self.lock = threading.Lock()
         self.valid_tokens: set = set()
         self.password_grants = 0
+        self.sign_in_status = 200
         self.rest_error = None
         self.rest_calls: list = []
 
@@ -64,6 +65,8 @@ class FakeSupabase:
         with self.lock:
             if path == "/auth/v1/token":
                 self.password_grants += 1
+                if self.sign_in_status != 200:
+                    return httpx.Response(self.sign_in_status, json={"code": 400, "msg": "sign-in failed"})
                 access = _jwt()
                 self.valid_tokens.add(access)
                 return httpx.Response(
@@ -187,3 +190,15 @@ def test_non_jwt_errors_do_not_sign_in(dal, fake):
 
     assert exc.value.code == "42P01"
     assert fake.password_grants == 1
+
+
+def test_failed_sign_in_stops_the_runner(dal, fake, monkeypatch):
+    stops = []
+    monkeypatch.setattr(supabase_dal_module, "stop_runner", lambda: stops.append(True))
+    fake.expire_all()
+    fake.sign_in_status = 400
+
+    with pytest.raises(Exception):
+        dal.client.table("Issues").select("*").execute()
+
+    assert stops == [True]
