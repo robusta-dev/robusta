@@ -76,6 +76,8 @@ WORKDIR /app
 # Patching glibc for CVE-2026-0861, CVE-2026-0915, CVE-2025-15281
 # Patching pcre2 for CVE-2026-89161, CVE-2026-89157 (High), CVE-2026-89160, CVE-2026-89158,
 # CVE-2026-89156 (Medium) - fixed in trixie-security 10.46-1~deb13u3
+# Patching zlib for CVE-2026-76844, CVE-2026-85091 (High) - fixed in trixie-security
+# 1:1.3.dfsg+really1.3.1-1+deb13u1; python:3.11-slim still ships 1:1.3.dfsg+really1.3.1-1+b1
 # We install openssh-client rather than the "ssh" metapackage: only the ssh *client* is used
 # (GIT_SSH_COMMAND when cloning playbook repos over git@). The metapackage also pulls in
 # openssh-server and openssh-sftp-server, which are never used and carry unfixed CVEs
@@ -87,7 +89,7 @@ RUN apt-get update \
     && dpkg --add-architecture arm64 \
     && pip3 install --no-cache-dir --upgrade pip \
     && apt-get install -y --no-install-recommends git openssh-client curl fonts-dejavu-core apt-transport-https \
-    && apt-get install -y --no-install-recommends libexpat1 libc6 libc-bin libcap2 libpcre2-8-0 \
+    && apt-get install -y --no-install-recommends libexpat1 libc6 libc-bin libcap2 libpcre2-8-0 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 # Debian trixie ships no fix for libssh2/attr/acl or perl ("vulnerable, no DSA" in the
@@ -107,12 +109,12 @@ RUN apt-get update \
 #   pin perl-base alone makes apt remove git instead of upgrading it. trixie's
 #   libperl5.40/perl-modules-5.40 are left orphaned by the upgrade (and still carry
 #   CVE-2026-9538), so they are purged.
-# - openssh, curl, expat, util-linux, ncurses, systemd: no trixie fix.
+# - openssh, curl, expat, util-linux, ncurses, systemd, cyrus-sasl2 (CVE-2026-107161): no trixie fix.
 RUN echo 'deb http://deb.debian.org/debian forky main' > /etc/apt/sources.list.d/forky.list \
-    && printf 'Package: libssh2-1t64:any libattr1:any libacl1:any perl-base:any perl:any perl-modules-5.44:any libperl5.44:any liberror-perl:any git:any git-man:any libc6:any libcrypt1:any libc-bin:any libc-gconv-modules-extra:any libexpat1:any libtinfo6:any libncursesw6:any ncurses-base:any ncurses-bin:any libsystemd0:any libudev1:any systemd-standalone-sysusers:any openssh-client:any openssh-common:any curl:any libcurl4t64:any libcurl3t64-gnutls:any libcurl4-gnutls:any libnghttp3-9:any libngtcp2-16:any libngtcp2-crypto-ossl0:any libngtcp2-crypto-gnutls8:any util-linux:any bsdutils:any mount:any libblkid1:any libmount1:any libsmartcols1:any liblastlog2-2:any libuuid1:any login:any\nPin: release n=forky\nPin-Priority: 990\n\nPackage: *:any\nPin: release n=forky\nPin-Priority: -1\n' > /etc/apt/preferences.d/99-forky \
+    && printf 'Package: libssh2-1t64:any libattr1:any libacl1:any perl-base:any perl:any perl-modules-5.44:any libperl5.44:any liberror-perl:any git:any git-man:any libc6:any libcrypt1:any libc-bin:any libc-gconv-modules-extra:any libexpat1:any libtinfo6:any libncursesw6:any ncurses-base:any ncurses-bin:any libsystemd0:any libudev1:any systemd-standalone-sysusers:any openssh-client:any openssh-common:any curl:any libcurl4t64:any libcurl3t64-gnutls:any libcurl4-gnutls:any libnghttp3-9:any libngtcp2-16:any libngtcp2-crypto-ossl0:any libngtcp2-crypto-gnutls8:any util-linux:any bsdutils:any mount:any libblkid1:any libmount1:any libsmartcols1:any liblastlog2-2:any libuuid1:any login:any libsasl2-2:any libsasl2-modules-db:any\nPin: release n=forky\nPin-Priority: 990\n\nPackage: *:any\nPin: release n=forky\nPin-Priority: -1\n' > /etc/apt/preferences.d/99-forky \
     && apt-get update \
     && apt-get install -y --no-install-recommends libssh2-1t64 libattr1 libacl1 perl-base perl perl-modules-5.44 libperl5.44 liberror-perl git git-man libc6 libcrypt1 libc-bin libc-gconv-modules-extra \
-       libexpat1 libtinfo6 libncursesw6 ncurses-base ncurses-bin libsystemd0 libudev1 openssh-client curl libcurl4t64 libcurl3t64-gnutls util-linux bsdutils mount libblkid1 libmount1 libsmartcols1 liblastlog2-2 libuuid1 login \
+       libexpat1 libtinfo6 libncursesw6 ncurses-base ncurses-bin libsystemd0 libudev1 openssh-client curl libcurl4t64 libcurl3t64-gnutls util-linux bsdutils mount libblkid1 libmount1 libsmartcols1 liblastlog2-2 libuuid1 login libsasl2-2 libsasl2-modules-db \
     && apt-get purge -y libperl5.40 perl-modules-5.40 \
     && rm -f /etc/apt/sources.list.d/forky.list /etc/apt/preferences.d/99-forky \
     && rm -rf /var/lib/apt/lists/*

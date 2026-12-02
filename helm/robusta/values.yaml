@@ -37,8 +37,8 @@ global:
   # of colored text, which is easier to index with log scrapers like Filebeat.
   # This is shared with subcharts (e.g. Holmes) automatically.
   enableJsonLogsFormat: false
-  # Optional image pull secrets applied to the runner, kubewatch, and the runtime pods
-  # created by the runner (e.g. KRR, Popeye, via the runner ServiceAccount).
+  # Optional image pull secrets applied to the runner, kubewatch, the KRR CronJob, and the
+  # runtime pods created by the runner (via the runner ServiceAccount).
   # A component's own imagePullSecrets (e.g. runner.imagePullSecrets), when set, is used
   # instead of this global; otherwise the component inherits this global. Leave empty to
   # keep existing behavior. HolmesGPT is a separate subchart - set holmes.imagePullSecrets.
@@ -71,7 +71,14 @@ globalConfig:
 # see https://docs.robusta.dev/master/user-guide/configuration/additional-settings.html#relabel-prometheus-alerts
 alertRelabel: []
 
+# Command actions: actions that run commands or start jobs in your cluster, or send HTTP requests. They run only from
+# playbooks defined in this configuration, and only if you explicitly opt in by listing them here. The list is empty
+# by default.
+# Available: http_get, http_post, http_put
+commandActions: []
+
 # safe actions to enable authenticated users to run
+# prometheus_alert, which simulates an alert, is not in the list by default. Add it to simulate alerts from the Robusta UI.
 lightActions:
 - related_pods
 - prometheus_enricher
@@ -86,7 +93,6 @@ lightActions:
 - job_pod_enricher
 - get_resource_yaml
 - node_cpu_enricher
-- node_disk_analyzer
 - node_running_pods_enricher
 - node_allocatable_resources_enricher
 - node_status_enricher
@@ -94,35 +100,18 @@ lightActions:
 - oomkilled_container_graph_enricher
 - pod_oom_killer_enricher
 - oom_killer_enricher
-- volume_analysis
-- python_profiler
-- pod_ps
-- python_memory
-- debugger_stack_trace
-- python_process_inspector
-- prometheus_alert
 - alertmanager_alert
-- create_pvc_snapshot
 - resource_events_enricher
 - delete_job
 - list_resource_names
-- node_dmesg_enricher
 - status_enricher
-- krr_scan
-- popeye_scan
 - handle_alertmanager_event
 - drain
 - cordon
 - uncordon
-- rollout_restart
-- ask_holmes
 - prometheus_all_available_metrics
 - prometheus_get_series
 - prometheus_get_label_names
-- holmes_conversation
-- holmes_issue_chat
-- holmes_chat
-- holmes_oauth
 - list_pods
 - kubectl_describe
 - fetch_resource_yaml
@@ -134,7 +123,6 @@ lightActions:
 enablePrometheusStack: false
 enabledManagedConfiguration: false
 enableServiceMonitors: true
-monitorHelmReleases: false
 argoRollouts: false
 
 
@@ -250,7 +238,6 @@ builtinPlaybooks:
       attach_logs: true
       container_memory_graph: true
       node_memory_graph: true
-      dmesg_log: false
   stop: true
 
 # playbooks for prometheus alerts enrichment
@@ -430,7 +417,6 @@ builtinPlaybooks:
   - on_prometheus_alert:
       alert_name: NodeFilesystemAlmostOutOfSpace
   actions:
-  - node_disk_analyzer: {}
   - alert_graph_enricher:
       resource_type: Disk
       item_type: Node
@@ -611,27 +597,6 @@ platformPlaybooks:
   sinks:
     - "robusta_ui_sink"
 
-- name: "WeeklyKRRScan"
-  triggers:
-  - on_schedule:
-      cron_schedule_repeat:
-        cron_expression: "0 12 * * 1" # every Monday at 12:00
-  actions:
-  - krr_scan: {}
-  sinks:
-    - "robusta_ui_sink"
-
-- name: "RobustaMaintenance"
-  triggers:
-  - on_schedule:
-      cron_schedule_repeat:
-        cron_expression: "0 */3 * * *" # every 3 hours
-  actions:
-  - cleanup_robusta_pods:
-      hours_back: 6
-  sinks:
-    - "robusta_ui_sink"
-
 # Any playbook name listed here will be disabled
 disabledPlaybooks: []
 
@@ -645,7 +610,7 @@ kubewatch:
   # Used with namespace-scoped runner installs - see docs: "RBAC: Namespace-Scoped Runner".
   enabled: true
   image: ~ # image can be used to override image.registry/imageName
-  imageName: kubewatch:v2.16.1
+  imageName: kubewatch:v2.17.0
   imagePullPolicy: IfNotPresent
   revisionHistoryLimit: 10
   pprof: True
@@ -752,10 +717,24 @@ runner:
   # customClusterRoleRules are omitted). Use for a read-only runner. Empty = built-in behavior.
   overrideClusterRoles: []
   rbac:
-    # WARNING: creation only happens in Robusta's namespace and is critical for
-    # KRR/Popeye scans, kubectl_command, netshoot, stress tests and debugger pods.
-    # Setting true removes the runner Role and disables the
-    # NodeFSSpaceAlerts and WeeklyKRRScan playbooks
+    # Opt-in write access for the runner, to support deprecated behaviour. We recommend keeping
+    # these flags disabled. See docs: "Read-Only Service Account".
+    #
+    # Grants delete on pods in all namespaces. Used by delete_pod and delete_alert_pod.
+    enablePodDelete: false
+    # Grants delete on jobs (batch) in all namespaces. Used by delete_job.
+    enableJobDelete: false
+    # Grants patch on nodes. Used by cordon, uncordon and drain.
+    enableNodeEdit: false
+    # Grants create on pods/eviction in all namespaces. Used by drain, together with enableNodeEdit.
+    enablePodEvict: false
+    # Grants create on configmaps in Robusta's namespace. Used by scheduled playbooks,
+    # together with enableRobustaConfigMapEdit.
+    enableRobustaConfigMapCreate: false
+    # Grants get and update on the scheduled-jobs ConfigMap in Robusta's namespace. Used by
+    # scheduled playbooks, together with enableRobustaConfigMapCreate.
+    enableRobustaConfigMapEdit: false
+    # true: no runner Role and no KRR CronJob, overrides the flags above
     disableCreateFromServiceAccount: false
     # Namespace-scoped runner: render the runner RBAC as a namespaced Role + RoleBinding
     # (no ClusterRole / ClusterRoleBinding), limiting the runner to the release namespace.
@@ -784,6 +763,25 @@ runner:
   # Enable hardened filesystem security (read-only root filesystem with writable volume mounts)
   hardenedFs: false
   setKRRSecurityContext: false
+  # Runs the weekly KRR scan from a CronJob. It uses the settings below and globalConfig.prometheus_url,
+  # and no other globalConfig or runner setting. See docs: "Cost Savings (KRR)".
+  krrCronJob:
+    enabled: ~  # empty: on with enablePlatformPlaybooks, unless rbac.disableCreateFromServiceAccount is true
+    schedule: "0 12 * * 1" # every Monday at 12:00
+    timeout: 3600  # seconds
+    image: ~  # defaults to image.registry/krr
+    strategy: simple
+    # extra KRR arguments, for example Prometheus credentials. Runs in a shell, so "$NAME" reads an env var
+    krrArgs: ""
+    memoryRequest: 2Gi
+    memoryLimit: 2Gi
+    # pod scheduling fields such as tolerations, nodeSelector and affinity
+    jobSpec: {}
+    annotations: {}  # added to the KRR Job and pod
+    serviceAccountName: ~  # an existing service account. Defaults to the runner's
+    # env vars and env sources of the KRR pod
+    additional_env_vars: []
+    additional_env_froms: []
   #Enabled custom DNS configuration for runner
   dnsConfig:
     enabled: false
@@ -791,17 +789,16 @@ runner:
     nameservers: []
     searches: []
     options: []
-# CRD permissions for common Kubernetes operators and tools
+# Read access to CRDs of common Kubernetes operators and tools. Off by default.
   crdPermissions:
-    argo: true
-    flux: true
-    kafka: true
-    keda: true
-    crossplane: true
-    istio: true
-    gatewayApi: true
-    velero: true
-    externalSecrets: true
+    argo: false
+    flux: false
+    kafka: false
+    keda: false
+    crossplane: false
+    istio: false
+    gatewayApi: false
+    velero: false
 
 kube-prometheus-stack:
   alertmanager:
@@ -902,10 +899,7 @@ kube-prometheus-stack:
 openshift:
   enabled: false
   createScc: false
-  createPrivilegedScc: false
 
-  privilegedSccName: null
   sccName: null
 
   sccPriority: null
-  privilegedSccPriority: null
