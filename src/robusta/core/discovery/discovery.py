@@ -4,7 +4,7 @@ import threading
 import time
 from collections import defaultdict
 from concurrent.futures.process import BrokenProcessPool, ProcessPoolExecutor
-from typing import Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Union
 import dpath.util
 import prometheus_client
 from hikaru.model.rel_1_26 import (
@@ -38,13 +38,13 @@ from kubernetes.client import (
     V1StatefulSetList,
     V1Volume,
 )
-from pydantic import BaseModel
+from pydantic.v1 import BaseModel
 
 from robusta.core.discovery import utils
 from robusta.core.model.cluster_status import ClusterStats
 from robusta.core.model.env_vars import (
     ARGO_ROLLOUTS,
-    DISABLE_HELM_MONITORING,
+    CLUSTER_STATS_NAMESPACE,
     DISCOVERY_BATCH_SIZE,
     DISCOVERY_MAX_BATCHES,
     DISCOVERY_POD_OWNED_PODS,
@@ -53,7 +53,6 @@ from robusta.core.model.env_vars import (
     OPENSHIFT_GROUPS,
     CUSTOM_CRD
 )
-from robusta.core.model.helm_release import HelmRelease
 from robusta.core.model.jobs import JobInfo
 from robusta.core.model.namespaces import NamespaceInfo
 from robusta.core.model.nodes import NodeInfo
@@ -78,7 +77,6 @@ class DiscoveryResults(BaseModel):
     node_requests: Dict = {}
     jobs: List[JobInfo] = []
     namespaces: List[NamespaceInfo] = []
-    helm_releases: List[HelmRelease] = []
     pods_running_count: int = 0
     openshift_groups: List[OpenshiftGroup] = []
 
@@ -201,6 +199,43 @@ class Discovery:
                 annotations=obj.metadata.annotations, labels=obj.metadata.labels
             ),
         )
+
+    # the labels the UI uses to locate the robusta-runner and Holmes deployments
+    # (fetchRobustaPods in robusta-frontend) - self-registration must match them
+    ROBUSTA_DEPLOYMENT_LABELS = (
+        ("app", "robusta-runner"),
+        ("robusta", "runner"),
+        ("app", "holmes"),
+        ("robusta", "holmes"),
+    )
+
+    @staticmethod
+    def discover_namespaced_robusta_services(namespace: str) -> List[ServiceInfo]:
+        """
+        Minimal self-registration for namespace-scoped runners (DISABLE_DISCOVERY set):
+        publish only the runner and Holmes deployments in the given namespace, so the
+        platform's agent status, pod listing and log links work without cluster-wide discovery.
+        """
+        deployments: V1DeploymentList = client.AppsV1Api().list_namespaced_deployment(namespace)
+        services: List[ServiceInfo] = []
+        for deployment in deployments.items:
+            labels = deployment.metadata.labels or {}
+            if not any(labels.get(key) == value for key, value in Discovery.ROBUSTA_DEPLOYMENT_LABELS):
+                continue
+            services.append(
+                Discovery.__create_service_info(
+                    deployment.metadata,
+                    "Deployment",
+                    extract_containers(deployment),
+                    extract_volumes(deployment),
+                    extract_total_pods(deployment),
+                    extract_ready_pods(deployment),
+                    is_helm_release=is_release_managed_by_helm(
+                        annotations=deployment.metadata.annotations, labels=deployment.metadata.labels
+                    ),
+                )
+            )
+        return services
 
     @staticmethod
     def count_resources(kind, api_group, version):
@@ -698,41 +733,6 @@ class Discovery:
             )
             raise e
 
-        helm_releases_map: dict[str, HelmRelease] = {}
-        if not DISABLE_HELM_MONITORING:
-            # discover helm state
-            try:
-                continue_ref: Optional[str] = None
-                for _ in range(DISCOVERY_MAX_BATCHES):
-                    secrets = client.CoreV1Api().list_secret_for_all_namespaces(
-                        label_selector="owner=helm", _continue=continue_ref
-                    )
-                    if not secrets.items:
-                        break
-
-                    for secret_item in secrets.items:
-                        release_data = secret_item.data.get("release", None)
-                        if not release_data:
-                            continue
-
-                        try:
-                            decoded_release_row = HelmRelease.from_api_server(secret_item.data["release"])
-                            # we use map here to deduplicate and pick only the latest release data
-                            helm_releases_map[decoded_release_row.get_service_key()] = decoded_release_row
-                        except Exception as e:
-                            logging.error(f"an error occurred while decoding helm releases: {e}")
-
-                    continue_ref = secrets.metadata._continue
-                    if not continue_ref:
-                        break
-
-            except Exception as e:
-                logging.error(
-                    "Failed to run periodic helm discovery",
-                    exc_info=True,
-                )
-                raise e
-
         # discover namespaces
         try:
             namespaces: List[NamespaceInfo] = [
@@ -752,7 +752,6 @@ class Discovery:
             node_requests=node_requests,
             jobs=active_jobs,
             namespaces=namespaces,
-            helm_releases=list(helm_releases_map.values()),
             pods_running_count=pods_running_count,
             openshift_groups=openshift_groups,
         )
@@ -778,62 +777,53 @@ class Discovery:
             raise e
 
     @staticmethod
+    def __count_stat(kind: str, list_for_all_namespaces: Callable, list_namespaced: Callable) -> int:
+        try:
+            if CLUSTER_STATS_NAMESPACE:
+                res = list_namespaced(CLUSTER_STATS_NAMESPACE, limit=1, _continue=None)
+            else:
+                res = list_for_all_namespaces(limit=1, _continue=None)
+            remaining = res.metadata.remaining_item_count or 0
+            return remaining + len(res.items)
+        except Exception:
+            logging.error(f"Failed to count {kind}", exc_info=True)
+            return -1
+
+    @staticmethod
     def discover_stats() -> ClusterStats:
-        deploy_count = -1
-        sts_count = -1
-        dms_count = -1
-        rs_count = -1
-        pod_count = -1
+        apps_v1 = client.AppsV1Api()
+        core_v1 = client.CoreV1Api()
+        batch_v1 = client.BatchV1Api()
+        deploy_count = Discovery.__count_stat(
+            "deployments", apps_v1.list_deployment_for_all_namespaces, apps_v1.list_namespaced_deployment
+        )
+        sts_count = Discovery.__count_stat(
+            "statefulsets", apps_v1.list_stateful_set_for_all_namespaces, apps_v1.list_namespaced_stateful_set
+        )
+        dms_count = Discovery.__count_stat(
+            "daemonsets", apps_v1.list_daemon_set_for_all_namespaces, apps_v1.list_namespaced_daemon_set
+        )
+        rs_count = Discovery.__count_stat(
+            "replicasets", apps_v1.list_replica_set_for_all_namespaces, apps_v1.list_namespaced_replica_set
+        )
+        pod_count = Discovery.__count_stat(
+            "pods", core_v1.list_pod_for_all_namespaces, core_v1.list_namespaced_pod
+        )
+        job_count = Discovery.__count_stat(
+            "jobs", batch_v1.list_job_for_all_namespaces, batch_v1.list_namespaced_job
+        )
+
         node_count = -1
-        job_count = -1
-        try:
-            deps: V1DeploymentList = client.AppsV1Api().list_deployment_for_all_namespaces(limit=1, _continue=None)
-            remaining = deps.metadata.remaining_item_count or 0
-            deploy_count = remaining + len(deps.items)
-        except Exception:
-            logging.error("Failed to count deployments", exc_info=True)
-
-        try:
-            sts: V1StatefulSetList = client.AppsV1Api().list_stateful_set_for_all_namespaces(limit=1, _continue=None)
-            remaining = sts.metadata.remaining_item_count or 0
-            sts_count = remaining + len(sts.items)
-        except Exception:
-            logging.error("Failed to count statefulsets", exc_info=True)
-
-        try:
-            dms: V1DaemonSetList = client.AppsV1Api().list_daemon_set_for_all_namespaces(limit=1, _continue=None)
-            remaining = dms.metadata.remaining_item_count or 0
-            dms_count = remaining + len(dms.items)
-        except Exception:
-            logging.error("Failed to count daemonsets", exc_info=True)
-
-        try:
-            rs: V1ReplicaSetList = client.AppsV1Api().list_replica_set_for_all_namespaces(limit=1, _continue=None)
-            remaining = rs.metadata.remaining_item_count or 0
-            rs_count = remaining + len(rs.items)
-        except Exception:
-            logging.error("Failed to count replicasets", exc_info=True)
-
-        try:
-            pods: V1PodList = client.CoreV1Api().list_pod_for_all_namespaces(limit=1, _continue=None)
-            remaining = pods.metadata.remaining_item_count or 0
-            pod_count = remaining + len(pods.items)
-        except Exception:
-            logging.error("Failed to count pods", exc_info=True)
-
-        try:
-            nodes: V1NodeList = client.CoreV1Api().list_node(limit=1, _continue=None)
-            remaining = nodes.metadata.remaining_item_count or 0
-            node_count = remaining + len(nodes.items)
-        except Exception:
-            logging.error("Failed to count nodes", exc_info=True)
-
-        try:
-            jobs: V1JobList = client.BatchV1Api().list_job_for_all_namespaces(limit=1, _continue=None)
-            remaining = jobs.metadata.remaining_item_count or 0
-            job_count = remaining + len(jobs.items)
-        except Exception:
-            logging.error("Failed to count jobs", exc_info=True)
+        if CLUSTER_STATS_NAMESPACE:
+            # nodes are cluster-scoped and cannot be listed by a namespace-scoped service account
+            node_count = 1
+        else:
+            try:
+                nodes: V1NodeList = core_v1.list_node(limit=1, _continue=None)
+                remaining = nodes.metadata.remaining_item_count or 0
+                node_count = remaining + len(nodes.items)
+            except Exception:
+                logging.error("Failed to count nodes", exc_info=True)
 
         k8s_version: str = None
         try:
@@ -897,12 +887,13 @@ def extract_containers_k8(resource) -> List[Container]:
 
 
 def is_pod_ready(pod) -> bool:
+    # Unset until kubelet reports on the pod.
     conditions = []
     if isinstance(pod, V1Pod):
-        conditions = pod.status.conditions
+        conditions = getattr(pod.status, "conditions", None) or []
 
     if isinstance(pod, Pod):
-        conditions = pod.status.conditions
+        conditions = getattr(pod.status, "conditions", None) or []
 
     for condition in conditions:
         if condition.type == "Ready":

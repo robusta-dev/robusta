@@ -12,6 +12,7 @@ Defining Sinks
    All Sinks <../configuration/sinks/index>
    ../configuration/sinks/slack
    ../configuration/sinks/ms-teams
+   ../configuration/sinks/ms-teams-graph
    ../configuration/sinks/RobustaUI
    ../configuration/sinks/telegram
    ../configuration/sinks/discord
@@ -33,6 +34,15 @@ Defining Sinks
    ../configuration/sinks/ServiceNow
    ../configuration/sinks/zulip
    ../configuration/sinks/sinks-development
+
+.. admonition:: Sinks are a legacy feature of Robusta classic
+   :class: warning
+
+   For new setups, we recommend `HolmesGPT <https://holmesgpt.dev/>`_ instead.
+
+   HolmesGPT triages your alerts instead of just forwarding them. Sinks are deterministic: they send every notification, unchanged, to a fixed destination, leaving you to read and prioritize each one yourself.
+
+   HolmesGPT instead uses AI to investigate each alert, surface the likely root cause, and escalate only what needs attention — so you get fewer, more actionable notifications. Set this up with `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ for alerts, or :ref:`Triggered Workflows <defining-playbooks>` for custom events.
 
 Robusta can send notifications to various destinations, called sinks.
 

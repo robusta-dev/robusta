@@ -37,33 +37,3 @@ and then update your Helm values with:
       sccName: my-admins-scc # reference the existing SCC your admin created
 
 A test installation in OpenShift can use the existing SCC ``anyuid``.
-
-Optional: Giving Robusta extra debug permissions
----------------------------------------------------------
-
-.. note::
-
-    This section only applies to Robusta Classic. The privileged SCC below is needed for a few Classic playbooks and is not relevant for HolmesGPT-based investigations.
-
-Some lesser used Robusta Classic features require more permissions than the baseline SCC provides.
-
-In order to support the ``python_debugger``, ``java_debugger`` and ``node_disk_analyzer``
-playbooks, permission to run a far more privileged container needs to be granted to
-the ``runner`` service account. This container has ``SYS_ADMIN`` capabilities and must
-run as root on the node.
-
-To support these features in a production environment, you may want to only temporarily
-enable this permission so that a normal request cannot bypass the the less permissive SCC found
-in the baseline. To enable these privileged operations in your OpenShift environment,
-update the ``generated_values.yaml`` as follows:
-
-.. code-block:: yaml
-
-    openshift:
-      enabled: true
-      createScc: true
-      createPrivilegedScc: true
-
-You may also reference an existing SCC using the ``openshift.privilegedSccName`` value.
-In test environments, you can reference the ``privileged`` SCC to enable these features in your
-installation.

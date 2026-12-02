@@ -1,3 +1,4 @@
+{{- if and (dig "enabled" true .Values.runner) .Values.kubewatch.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,14 +32,16 @@ spec:
       serviceAccountName: {{ include "robusta.fullname" . }}-forwarder-service-account
       {{- end }}
       automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
-      {{- if .Values.kubewatch.imagePullSecrets }}
+      {{- $pullSecrets := .Values.kubewatch.imagePullSecrets | default .Values.global.imagePullSecrets }}
+      {{- if $pullSecrets }}
       imagePullSecrets:
-      {{- toYaml .Values.kubewatch.imagePullSecrets | nindent 6 }}
+      {{- toYaml $pullSecrets | nindent 6 }}
       {{- end }}
       {{- with .Values.kubewatch.securityContext.pod }}
       securityContext:
       {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "robusta.dnsConfig" .Values.kubewatch.dnsConfig | nindent 6 }}
       containers:
       - name: kubewatch
         # this is a custom version of kubewatch built from https://github.com/aantn/kubewatch
@@ -144,3 +147,4 @@ spec:
   targetLabels:
     - target
 {{ end }}
+{{- end }} # kubewatch.enabled

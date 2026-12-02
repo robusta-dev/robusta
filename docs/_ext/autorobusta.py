@@ -6,7 +6,7 @@ import typing
 from pathlib import Path
 from typing import List, Optional, Type
 
-import pydantic.fields
+import pydantic.v1.fields
 import sphinx.addnodes
 import yaml
 from docutils import nodes
@@ -14,8 +14,8 @@ from docutils.nodes import Node
 from docutils.parsers.rst import directives
 from docutils.statemachine import StringList
 from PIL import Image
-from pydantic import BaseModel
-from pydantic.fields import ModelField
+from pydantic.v1 import BaseModel
+from pydantic.v1.fields import ModelField
 from sphinx.application import Sphinx
 from sphinx.util import nested_parse_with_titles
 from sphinx.util.docutils import SphinxDirective
@@ -148,7 +148,7 @@ class PydanticModelDirective(SphinxDirective):
         return [nodes.literal_block(text=value)]
 
     @staticmethod
-    def __get_readable_field_type(field: pydantic.fields.ModelField):
+    def __get_readable_field_type(field: ModelField):
         if typing.get_origin(field.type_) == typing.Union:
             inner_type_name = "complex"
         else:
@@ -164,19 +164,19 @@ class PydanticModelDirective(SphinxDirective):
             if inspect.isclass(field.type_) and issubclass(field.type_, BaseModel):
                 inner_type_name = "complex"
 
-        if field.shape == pydantic.fields.SHAPE_SINGLETON:
+        if field.shape == pydantic.v1.fields.SHAPE_SINGLETON:
             return inner_type_name
-        elif field.shape == pydantic.fields.SHAPE_LIST:
+        elif field.shape == pydantic.v1.fields.SHAPE_LIST:
             return f"{inner_type_name} list"
-        elif field.shape == pydantic.fields.SHAPE_DICT:
+        elif field.shape == pydantic.v1.fields.SHAPE_DICT:
             return f"{inner_type_name} dict"
         return repr(field)
 
     @staticmethod
-    def __get_sample_value(field: pydantic.fields.ModelField):
-        if field.shape == pydantic.fields.SHAPE_LIST:
+    def __get_sample_value(field: ModelField):
+        if field.shape == pydantic.v1.fields.SHAPE_LIST:
             return ["<value1>", "<value2>"]
-        elif field.shape == pydantic.fields.SHAPE_DICT:
+        elif field.shape == pydantic.v1.fields.SHAPE_DICT:
             return {"key1": "value1", "key2": "value2"}
         return "<value>"
 
@@ -255,10 +255,16 @@ class RobustaActionDirective(SphinxDirective):
         indented_triggers = "\n".join(" " * 24 + line for line in triggers)
 
         reference_label = self.options.get("reference-label", action_definition.action_name)
-        manual_trigger_only = "manual-trigger-only" in self.options
+        manual_trigger_only = "manual-trigger-only" in self.options and not action_definition.command_action
 
         indented_cli_trigger_example = ""
-        if cli_trigger:
+        if action_definition.command_action:
+            indented_cli_trigger_example = """\
+
+                        This is a command action. It runs only from playbooks defined in your Robusta configuration, and only if you explicitly opt in by listing it under ``commandActions`` in your Helm values. ``commandActions`` is empty by default.
+
+            """
+        elif cli_trigger:
             indented_cli_trigger_example = f"""\
 
                         This action can be :ref:`manually triggered <Manual Triggers>` using the Robusta CLI:

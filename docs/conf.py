@@ -54,14 +54,21 @@ extensions = [
     "sphinx_immaterial",
     "sphinxcontrib.details.directive",
     "sphinx_jinja",
+    "myst_parser",
     "sphinx_reredirects",
 ]
 
 suppress_warnings = ["autosectionlabel.*"]
 
+# MyST Markdown pages (.md): ":::{warning}" admonitions and colon-fenced sphinx_design
+# blocks, and "#some-heading" links resolving to H1-H3 headings.
+myst_enable_extensions = ["colon_fence"]
+myst_heading_anchors = 3
+
 # sphinx redirects from old docs
 
 redirects = {
+    "playbook-reference/actions/scans.html": "/master/configuration/resource-recommender.html",
     "installation.html": "/master/setup-robusta/installation/index.html",
     "catalog/actions/index.html": "/master/playbook-reference/actions/index.html",
     "configuration/sending-notifications.html": "/master/configuration/configuring-sinks.html",
@@ -136,6 +143,7 @@ redirects = {
     "tutorials/alert-custom-prometheus.html": "/master/configuration/alertmanager-integration/alert-custom-prometheus.html",
     "catalog/triggers/prometheus.html": "/master/configuration/alertmanager-integration/index.html",
     "playbook-reference/prometheus-examples/alert-remediation.html": "/master/playbook-reference/automatic-remediation-examples/index.html",
+    "playbook-reference/triggers/helm-releases-monitoring.html": "/master/playbook-reference/triggers/index.html",
     "configuration/ai-analysis.html": "https://robusta.dev/",
     "configuration/holmesgpt/index.html": "https://robusta.dev/",
     "configuration/holmesgpt/main-features.html": "https://robusta.dev/",
@@ -188,6 +196,9 @@ redirects = {
     "catalog/triggers/webhook.html": "/master/playbook-reference/triggers/webhook.html",
     "catalog/triggers/elasticsearch.html": "/master/playbook-reference/triggers/elasticsearch.html",
     "catalog/actions/remediation.html": "/master/playbook-reference/automatic-remediation-examples/index.html",
+    "playbook-reference/automatic-remediation-examples/job-to-remediate-alert.html": "/master/playbook-reference/automatic-remediation-examples/index.html",
+    "playbook-reference/automatic-remediation-examples/bash-command-to-remediate-alert.html": "/master/playbook-reference/automatic-remediation-examples/index.html",
+    "playbook-reference/prometheus-examples/bash-alert-enrichment.html": "/master/playbook-reference/builtin-alert-enrichment.html",
     "catalog/actions/change-tracking.html": "/master/playbook-reference/actions/change-tracking.html#change-tracking",
     "catalog/actions/java-troubleshooting.html": "/master/playbook-reference/actions/java-troubleshooting.html",
     "catalog/actions/miscellaneous.html": "/master/playbook-reference/actions/miscellaneous.html",

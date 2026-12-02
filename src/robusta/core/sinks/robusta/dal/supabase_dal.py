@@ -5,21 +5,32 @@ from datetime import datetime
 import os
 import threading
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 from uuid import uuid4
 from cachetools import TTLCache
+import httpx
 import requests
+from supabase_auth.errors import AuthRetryableError
 from postgrest._sync.request_builder import SyncQueryRequestBuilder
 from postgrest.base_request_builder import BaseFilterRequestBuilder, QueryArgs
 from postgrest.exceptions import APIError as PostgrestAPIError
 from postgrest.types import ReturnMethod
 from postgrest.utils import sanitize_param
 from supabase import create_client
-from supabase.lib.client_options import ClientOptions
+from supabase.lib.client_options import SyncClientOptions as ClientOptions
+from tenacity import RetryCallState, Retrying, retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from robusta.core.model.cluster_status import ClusterStatus
 from robusta.core.exceptions import SupabaseDnsException
-from robusta.core.model.env_vars import SUPABASE_TIMEOUT_SECONDS
-from robusta.core.model.helm_release import HelmRelease
+from robusta.core.model.env_vars import (
+    ROBUSTA_API_ENDPOINT,
+    RUNNER_VERSION,
+    SUPABASE_CONNECT_TIMEOUT_SECONDS,
+    SUPABASE_LOGIN_RETRIES,
+    SUPABASE_LOGIN_RETRY_BACKOFF_SEC,
+    SUPABASE_LOGIN_RETRY_MAX_BACKOFF_SEC,
+    SUPABASE_TIMEOUT_SECONDS,
+)
 from robusta.core.model.jobs import JobInfo
 from robusta.core.model.namespaces import NamespaceInfo
 from robusta.core.model.nodes import NodeInfo
@@ -46,7 +57,6 @@ EVIDENCE_TABLE = "Evidence"
 ISSUES_TABLE = "Issues"
 CLUSTERS_STATUS_TABLE = "ClustersStatus"
 JOBS_TABLE = "Jobs"
-HELM_RELEASES_TABLE = "HelmReleases"
 NAMESPACES_TABLE = "Namespaces"
 UPDATE_CLUSTER_NODE_COUNT = "update_cluster_node_count_v2"
 SCANS_RESULT_TABLE = "ScansResults"
@@ -67,6 +77,89 @@ def pre_select_patched(*args, **kwargs) -> QueryArgs:
 
     return query_args
 supabase_request_builder.pre_select = pre_select_patched
+
+
+KEY_CACHE = TTLCache(maxsize=1, ttl=24 * 60 * 60)
+
+
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, max=4),
+    retry=retry_if_exception_type((requests.ConnectionError, requests.Timeout)),
+    reraise=True,
+)
+def _request_supabase_api_key(api_endpoint: str, params: dict) -> Optional[str]:
+    url = f"{api_endpoint}/api/config/supabase-keys"
+    response = requests.get(url, params=params, timeout=10)
+    response.raise_for_status()
+    return response.json().get("api_key")
+
+
+def _hostname(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _is_robusta_saas_url(url: str) -> bool:
+    host = _hostname(url)
+    return host == "robusta.dev" or host.endswith((".robusta.dev", ".supabase.co"))
+
+
+# Each SaaS store's key is served by its own region's API. Helm values generated before 2026-05 leave
+# ROBUSTA_API_ENDPOINT on the US default even for EU/AP accounts.
+SAAS_STORE_KEY_ENDPOINTS = {
+    # each region's custom domain and the Supabase project domain it points to
+    "sp.robusta.dev": "https://api.robusta.dev",
+    "xvyhpoxfmtpuqqeyqkso.supabase.co": "https://api.robusta.dev",
+    "sp.eu.robusta.dev": "https://api.eu.robusta.dev",
+    "fdeazqbagpxzlaumbahw.supabase.co": "https://api.eu.robusta.dev",
+    "sp.ap.robusta.dev": "https://api.ap.robusta.dev",
+    "xvtsnzetsdaiyobgdlic.supabase.co": "https://api.ap.robusta.dev",
+}
+
+
+def should_fetch_keys_from_saas(store_url: str) -> bool:
+    """Whether the relay at ROBUSTA_API_ENDPOINT can hand out an api key for this store.
+
+    Robusta's SaaS relay only holds keys for Robusta's SaaS stores. A self-hosted runner
+    whose ROBUSTA_API_ENDPOINT was left on the SaaS default would leave the cluster for a
+    key that cannot sign in to its own store, and egress policies alert on that (ROB-1743).
+    """
+    return not _is_robusta_saas_url(ROBUSTA_API_ENDPOINT) or _is_robusta_saas_url(store_url)
+
+
+def fetch_supabase_api_key(account_id: str, cluster: str, store_url: str) -> Optional[str]:
+    if not should_fetch_keys_from_saas(store_url):
+        logging.info(
+            f"Not fetching the api key from {ROBUSTA_API_ENDPOINT}: it is Robusta SaaS and the store "
+            f"host '{_hostname(store_url)}' is not. Using the api key from the Robusta token."
+        )
+        return None
+    params = {
+        "account_id": account_id,
+        "cluster": cluster,
+        "component": "runner",
+        "component_version": RUNNER_VERSION,
+    }
+    try:
+        api_endpoint = SAAS_STORE_KEY_ENDPOINTS.get(_hostname(store_url), ROBUSTA_API_ENDPOINT)
+        return _request_supabase_api_key(api_endpoint, params)
+    except Exception as e:
+        logging.warning(f"Failed to fetch the api key from relay: {e}")
+        return None
+
+
+class _AuthHttpClient(httpx.Client):
+    """The httpx client we hand to Supabase's auth (GoTrue) sub-client.
+
+    Mirrors ``gotrue.http_clients.SyncClient``, whose only addition over ``httpx.Client``
+    is the ``aclose()`` alias that GoTrue's ``close()`` calls.
+    """
+
+    def aclose(self) -> None:
+        self.close()
 
 
 class SupabaseDal(AccountResourceFetcher):
@@ -91,11 +184,10 @@ class SupabaseDal(AccountResourceFetcher):
         self.account_id = account_id
         self.cluster = cluster_name
         options = ClientOptions(postgrest_client_timeout=SUPABASE_TIMEOUT_SECONDS, auto_refresh_token=True)
-        self.client = create_client(url, key, options)
-        self.patch_postgrest_execute()
         self.email = email
         self.password = password
-        self.user_id = self.sign_in()
+        self.__connect(options)
+        self.patch_postgrest_execute()
         self.client.auth.on_auth_state_change(self.__update_token_patch)
         self.sink_name = sink_name
         self.persist_events = persist_events
@@ -103,6 +195,70 @@ class SupabaseDal(AccountResourceFetcher):
         ttl = int(os.environ.get("SAAS_SESSION_TOKEN_TTL_SEC", "82800"))  # 23 hours
         self.token_cache = TTLCache(maxsize=1, ttl=ttl)
         self.lock = threading.Lock()
+
+    def __connect(self, options: ClientOptions):
+        self.options = options
+        relay_key = fetch_supabase_api_key(self.account_id, self.cluster, self.url)
+        for key in filter(None, (KEY_CACHE.pop("key", None), relay_key)):
+            try:
+                self.__login(key, options)
+                KEY_CACHE["key"] = key
+                return
+            except Exception as e:
+                logging.warning(f"Supabase login with the relay api key failed: {e}")
+        self.__login(self.key, options)
+
+    def __login(self, api_key: str, options: ClientOptions):
+        self.client = create_client(self.url, api_key, options)
+        self.__apply_auth_client_timeout()
+        self.user_id = self.sign_in()
+
+    def __apply_auth_client_timeout(self) -> None:
+        """Give the auth (GoTrue) client the configured timeout, over HTTP/1.1.
+
+        ``ClientOptions.postgrest_client_timeout`` only reaches postgrest. supabase 2.5.1
+        builds the auth client with neither a timeout nor an http client of its own, so
+        logins ran on httpx's 5s default - and because ``socket.create_connection`` applies
+        the connect timeout once per resolved address, a dual-stack host gave up after ~10s
+        no matter what SUPABASE_TIMEOUT_SECONDS said (ROB-1228). supabase only grew a
+        supported hook for this in 2.28 (``ClientOptions(httpx_client=...)``), so until we
+        bump, replace the client on the instance.
+
+        Connect is capped below the read budget (SUPABASE_CONNECT_TIMEOUT_SECONDS): with a
+        60s flat timeout, every attempt against a firewalled platform parks for a full
+        minute before the retry, so the actionable error takes minutes to appear.
+
+        HTTP/2 is dropped at the same time: httpcore's sync HTTP/2 connection is not thread
+        safe, and this DAL is shared across threads (the same problem as ROB-228). No
+        transport is passed, so environment proxies keep being honored as before.
+        """
+        auth_client = self.client.auth
+        http_client = _AuthHttpClient(
+            timeout=httpx.Timeout(
+                SUPABASE_TIMEOUT_SECONDS,
+                connect=min(SUPABASE_CONNECT_TIMEOUT_SECONDS, SUPABASE_TIMEOUT_SECONDS),
+            ),
+            follow_redirects=True,
+            http2=False,
+        )
+        try:
+            previous = auth_client._http_client
+            # the admin sub-API was handed the original client at construction time
+            admin = auth_client.admin
+        except AttributeError:
+            # A supabase/gotrue bump moved the internals. Keep their default client rather
+            # than failing startup over it, but say so: auth calls stay on httpx defaults.
+            http_client.close()
+            logging.warning(
+                "Could not apply SUPABASE_TIMEOUT_SECONDS to the Supabase auth client - its internals changed. "
+                "Auth calls will use the httpx default timeout.",
+                exc_info=True,
+            )
+            return
+
+        auth_client._http_client = http_client
+        admin._http_client = http_client
+        previous.close()
 
     def patch_postgrest_execute(self):
         # This is somewhat hacky.
@@ -114,7 +270,7 @@ class SupabaseDal(AccountResourceFetcher):
                 if exc.code == "PGRST301" or "expired" in message.lower():
                     # JWT expired. Sign in again and retry the query
                     logging.error("JWT token expired/invalid, signing in to Supabase again")
-                    self.sign_in()
+                    self.__connect(self.options)
                     return self._original_execute(_self)
                 else:
                     raise
@@ -400,7 +556,8 @@ class SupabaseDal(AccountResourceFetcher):
         frq: BaseFilterRequestBuilder, operator: str, criteria: str
     ) -> BaseFilterRequestBuilder:
         key, val = sanitize_param(operator), f"{criteria}"
-        frq.params = frq.params.set(key, val)
+        target = frq.request if hasattr(frq, "request") else frq
+        target.params = target.params.set(key, val)
 
         return frq
 
@@ -515,51 +672,46 @@ class SupabaseDal(AccountResourceFetcher):
             logging.exception(f"Failed to delete namespace {namespace_name} error: {e}")
             raise
 
-    # helm release
-    def get_active_helm_release(self) -> List[HelmRelease]:
-        try:
-            res = (
-                self.client.table(HELM_RELEASES_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing helm releases (supabase) error: {e}")
-            raise
+    def __sign_in_once(self) -> str:
+        res = self.client.auth.sign_in_with_password({"email": self.email, "password": self.password})
+        self.client.auth.set_session(res.session.access_token, res.session.refresh_token)
+        self.client.postgrest.auth(res.session.access_token)
+        return res.user.id
 
-        return [HelmRelease.from_db_row(helm_release) for helm_release in res.data]
-
-    def __to_db_helm_release(self, helm_release: HelmRelease) -> Dict[Any, Any]:
-        db_helm_release = helm_release.dict()
-        db_helm_release["account_id"] = self.account_id
-        db_helm_release["cluster_id"] = self.cluster
-        db_helm_release["service_key"] = helm_release.get_service_key()
-        db_helm_release["updated_at"] = "now()"
-        return db_helm_release
-
-    def publish_helm_releases(self, helm_releases: List[HelmRelease]):
-        if not helm_releases:
-            return
-
-        db_helm_releases = [self.__to_db_helm_release(helm_release) for helm_release in helm_releases]
-        logging.debug(f"[supabase] Publishing the helm_releases {db_helm_releases}")
-
-        try:
-            self.client.table(HELM_RELEASES_TABLE).upsert(db_helm_releases, returning=ReturnMethod.minimal).execute()
-        except Exception as e:
-            logging.error(f"Failed to persist helm_releases {helm_releases} error: {e}")
-            raise
+    @staticmethod
+    def __log_sign_in_retry(retry_state: RetryCallState) -> None:
+        logging.warning(
+            "Supabase login attempt %s/%s failed: %s. Retrying in %.1fs",
+            retry_state.attempt_number,
+            SUPABASE_LOGIN_RETRIES,
+            retry_state.outcome.exception() if retry_state.outcome else "unknown error",
+            retry_state.next_action.sleep if retry_state.next_action else 0,
+        )
 
     def sign_in(self) -> str:
+        """Log in to Supabase, retrying transient network failures.
+
+        A single failure here used to be fatal: it propagates out of ``__init__`` through
+        Robusta sink construction up to ConfigLoader, which kills the whole runner process
+        group - so one connect timeout at pod start put the runner into CrashLoopBackOff,
+        with no in-process recovery path (ROB-1228). GoTrue labels these errors "retryable"
+        (``AuthRetryableError``); honor that instead of dying. DNS failures are retried too:
+        cluster DNS is often not ready yet at the moment the runner starts. A wrong
+        password or any other 4xx is an ``AuthApiError``, so it still fails immediately.
+        """
         logging.info("Supabase dal login")
         try:
-            res = self.client.auth.sign_in_with_password({"email": self.email, "password": self.password})
-            self.client.auth.set_session(res.session.access_token, res.session.refresh_token)
-            self.client.postgrest.auth(res.session.access_token)
-            return res.user.id
+            login = Retrying(
+                stop=stop_after_attempt(max(1, SUPABASE_LOGIN_RETRIES)),
+                wait=wait_exponential(
+                    multiplier=SUPABASE_LOGIN_RETRY_BACKOFF_SEC,
+                    max=SUPABASE_LOGIN_RETRY_MAX_BACKOFF_SEC,
+                ),
+                retry=retry_if_exception_type((AuthRetryableError, httpx.TransportError)),
+                before_sleep=self.__log_sign_in_retry,
+                reraise=True,
+            )
+            return login(self.__sign_in_once)
         except Exception as e:
             # Check if this is a DNS-related error
             error_msg = str(e).lower()

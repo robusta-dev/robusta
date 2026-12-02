@@ -13,9 +13,9 @@ from robusta.core.model.namespaces import NamespaceMetadata, ResourceCount
 from robusta.core.discovery.discovery import DISCOVERY_STACKTRACE_TIMEOUT_S, Discovery, DiscoveryResults, ResourceAccessForbiddenError
 from robusta.core.discovery.top_service_resolver import TopLevelResource, TopServiceResolver
 from robusta.core.discovery.utils import from_api_server_node
-from robusta.core.model.base_params import HolmesParams
 from robusta.core.model.cluster_status import ActivityStats, ClusterStats, ClusterStatus
 from robusta.core.model.env_vars import (
+    CLUSTER_STATS_NAMESPACE,
     CLUSTER_STATUS_PERIOD_SEC,
     DISABLE_DISCOVERY,
     DISABLE_FINDINGS_PERSISTENCE,
@@ -26,7 +26,6 @@ from robusta.core.model.env_vars import (
     HOLMES_ENABLED,
     MANAGED_CONFIGURATION_ENABLED,
 )
-from robusta.core.model.helm_release import HelmRelease
 from robusta.core.model.jobs import JobInfo
 from robusta.core.model.k8s_operation_type import K8sOperationType
 from robusta.core.model.namespaces import NamespaceInfo
@@ -41,9 +40,7 @@ from robusta.core.sinks.robusta.prometheus_discovery_utils import PrometheusDisc
 from robusta.core.sinks.robusta.robusta_sink_params import RobustaSinkConfigWrapper, RobustaToken
 from robusta.core.sinks.robusta.rrm.rrm import RRM
 from robusta.core.sinks.sink_base import SinkBase
-from robusta.integrations.prometheus.utils import HolmesDiscovery
 from robusta.integrations.receiver import ActionRequestReceiver
-from robusta.runner.web_api import WebApi
 from robusta.utils.stack_tracer import StackTracer
 from robusta.core.model.env_vars import ROBUSTA_API_ENDPOINT
 from cachetools import TTLCache
@@ -120,7 +117,6 @@ class RobustaSink(SinkBase, EventHandler):
         self.__jobs_cache: Optional[Dict[str, JobInfo]] = {}
         # Some clusters have no jobs. helps differentiate between no jobs, to not initialized
         self.__jobs_cache_initialized: bool = False
-        self.__helm_releases_cache: Optional[Dict[str, HelmRelease]] = None
         self.__init_service_resolver()
         self.__watchdog_thread = threading.Thread(target=self.__discovery_watchdog)
         self.__watchdog_thread.start()
@@ -204,13 +200,6 @@ class RobustaSink(SinkBase, EventHandler):
             for job in self.dal.get_active_jobs():
                 self.__jobs_cache[job.get_service_key()] = job
 
-    def __assert_helm_releases_cache_initialized(self):
-        if self.__helm_releases_cache is None:
-            logging.info("Initializing helm releases cache")
-            self.__helm_releases_cache: Dict[str, HelmRelease] = {}
-            for helm_release in self.dal.get_active_helm_release():
-                self.__helm_releases_cache[helm_release.get_service_key()] = helm_release
-
     def __assert_namespaces_cache_initialized(self):
         if not self.__namespaces_cache:
             logging.info("Initializing namespaces cache")
@@ -221,7 +210,6 @@ class RobustaSink(SinkBase, EventHandler):
         self.__nodes_cache: Dict[str, NodeInfo] = {}
         self.__jobs_cache: Dict[str, JobInfo] = {}
         self.__jobs_cache_initialized = False
-        self.__helm_releases_cache = None
         self.__namespaces_cache: Dict[str, NamespaceInfo] = {}
         self.__pods_running_count = 0
 
@@ -314,33 +302,22 @@ class RobustaSink(SinkBase, EventHandler):
     def __get_events_history(self):
         try:
             logging.info("Getting events history")
-            response = WebApi.run_manual_action(
+            receiver = self.registry.get_receiver()
+            if not receiver:
+                logging.error("Error running 'event_history'. The action receiver is not initialized.")
+                return
+            # run in-process: /api/trigger is restricted to KRR scan results
+            response = receiver.event_handler.run_external_action(
                 action_name="event_history",
+                action_params={"annotation": None},
                 sinks=[self.sink_name],
-                retries=4,
-                timeout_delay=30,
             )
-            if response != 200:
-                logging.error("Error running 'event_history'.")
+            if not response or not response.get("success"):
+                logging.error(f"Error running 'event_history'. {response}")
             else:
                 logging.info("Cluster historical data sent.")
         except Exception:
             logging.error("Error getting events history", exc_info=True)
-
-    def __send_helm_release_events(self, release_data: List[HelmRelease]):
-        try:
-            logging.debug("Sending helm release events")
-            response = WebApi.send_helm_release_events(
-                release_data=release_data,
-                retries=4,
-                timeout_delay=30,
-            )
-            if response != 200:
-                logging.error("Error occurred while sending `helm release trigger event`")
-            else:
-                logging.debug("Sent `helm release` trigger event.")
-        except Exception:
-            logging.error("Error occurred while sending `helm release` trigger event", exc_info=True)
 
     def __discover_custom_namespaced_resources(self, namespaces: List[NamespaceInfo]):
         if not self.namespace_monitored_resources:
@@ -399,6 +376,18 @@ class RobustaSink(SinkBase, EventHandler):
         
         return updated_namespaces
 
+    def __publish_scoped_services(self):
+        # publish only the robusta services - used for platform health features, like getting logs on errors
+        try:
+            services = Discovery.discover_namespaced_robusta_services(CLUSTER_STATS_NAMESPACE)
+            self.__assert_services_cache_initialized()
+            self.__publish_new_services(services)
+            RobustaSink.__save_resolver_resources(
+                list(self.__services_cache.values()), list((self.__jobs_cache or {}).values())
+            )
+        except Exception:
+            logging.error(f"Failed to publish scoped services for {self.sink_name}", exc_info=True)
+
     def __discover_resources(self) -> DiscoveryResults:
         # discovery is using the k8s python API and not Hikaru, since it's performance is 10 times better
         try:
@@ -412,9 +401,6 @@ class RobustaSink(SinkBase, EventHandler):
 
             self.__assert_jobs_cache_initialized()
             self.__publish_new_jobs(results.jobs)
-
-            self.__assert_helm_releases_cache_initialized()
-            self.__publish_new_helm_releases(results.helm_releases)
 
             self.__assert_namespaces_cache_initialized()
             namespaces = results.namespaces
@@ -522,50 +508,9 @@ class RobustaSink(SinkBase, EventHandler):
         self.__discovery_metrics.on_jobs_updated(len(updated_jobs))
         self.dal.publish_jobs(updated_jobs)
 
-    def __publish_new_helm_releases(self, active_helm_releases: List[HelmRelease]):
-        curr_helm_releases = {}
-        for helm_release in active_helm_releases:
-            curr_helm_releases[helm_release.get_service_key()] = helm_release
-
-        # handle deleted helm release
-        cache_keys = list(self.__helm_releases_cache.keys())
-        helm_releases: List[HelmRelease] = []
-        for helm_release_key in cache_keys:
-            if not curr_helm_releases.get(helm_release_key):  # helm release doesn't exist any more, delete it
-                self.__helm_releases_cache[helm_release_key].deleted = True
-                helm_releases.append(self.__helm_releases_cache[helm_release_key])
-                del self.__helm_releases_cache[helm_release_key]
-
-        # new or changed helm release
-        for helm_release_key in curr_helm_releases.keys():
-            current_helm_release = curr_helm_releases[helm_release_key]
-            if (
-                self.__helm_releases_cache.get(helm_release_key) != current_helm_release
-            ):  # helm_release not in the cache, or changed
-                helm_releases.append(current_helm_release)
-                self.__helm_releases_cache[helm_release_key] = current_helm_release
-
-        self.dal.publish_helm_releases(helm_releases)
-
-    def get_holmes_model(self) -> Optional[str]:
-        global_config = self.get_global_config()
-        params: HolmesParams = HolmesParams(**global_config)
-        holmes_url = HolmesDiscovery().find_holmes_url(params.holmes_url)
-        if not holmes_url:
-            return None
-
-        try:
-            res = requests.get(f"{holmes_url}{HolmesDiscovery.MODEL_NAME_URL}")
-            res.raise_for_status()
-            model_name = res.json()["model_name"]
-            return model_name
-        except Exception:
-            return None
-
     def __update_cluster_status(self):
         self.last_send_time = time.time()
         prometheus_health_checker_status = self.__prometheus_discovery_util.get_status()
-        holmes_model = self.get_holmes_model()
 
         activity_stats = ActivityStats(
             relayConnection=False,
@@ -574,7 +519,6 @@ class RobustaSink(SinkBase, EventHandler):
             prometheusRetentionTime=prometheus_health_checker_status.prometheus_retention_time,
             managedPrometheusAlerts=MANAGED_CONFIGURATION_ENABLED,
             holmesEnabled=HOLMES_ENABLED,
-            holmesModel=holmes_model,
             clusterTimeZone=str(datetime.now().astimezone().tzinfo),
             errors=self.__errors,
             sinksInitializationErrors=self.registry.has_sink_initialization_errors(),
@@ -647,13 +591,13 @@ class RobustaSink(SinkBase, EventHandler):
             self.__periodic_cluster_status()
 
             if not DISABLE_DISCOVERY:
-                discovery_results = self.__discover_resources()
+                self.__discover_resources()
 
                 if get_history:
                     self.__get_events_history()
                     get_history = False
-                if discovery_results and discovery_results.helm_releases:
-                    self.__send_helm_release_events(release_data=discovery_results.helm_releases)
+            elif CLUSTER_STATS_NAMESPACE:
+                self.__publish_scoped_services()
 
             duration = round(time.time() - start_t)
             sleep_dur = min(max(self.__discovery_period_sec, 3 * duration), 300)
@@ -800,16 +744,16 @@ class RobustaSink(SinkBase, EventHandler):
     def is_holmes_slackbot_connected(self) -> bool:
         if 'status' in _holmes_slackbot_cache:
             return _holmes_slackbot_cache['status']
-        session_token = self.dal.get_session_token()
         try:
             message_json = {
-                "session_token": session_token,
+                "session_token": self.dal.get_session_token(),
                 "account_id": self.account_id,
             }
             response = requests.post(
                 RUNNER_GET_HOLMES_SLACKBOT_INFO,
                 json=message_json,
-                headers={"Content-Type": "application/json"}
+                headers={"Content-Type": "application/json"},
+                timeout=10,
             )
             response.raise_for_status()
             is_connected = bool(response.json().get("integrations"))

@@ -14,8 +14,10 @@ This is the recommended ingestion path for new integrations. The legacy :doc:`Se
    send-events/azure-monitor
    send-events/datadog
    send-events/dynatrace
+   send-events/f5
    send-events/gcp-monitoring
    send-events/grafana
+   send-events/jsm
    send-events/nagios
    send-events/newrelic
    send-events/opsgenie
@@ -30,7 +32,7 @@ Endpoint
 
 .. robusta-code::
 
-    POST https://api.robusta.dev/webhooks?type=alert&origin=<ORIGIN>&account_id=<ACCOUNT_ID>
+    POST https://api.robusta.dev/webhooks?type=alert&origin=<ORIGIN>&account_id=<ACCOUNT_ID>&cluster=<CLUSTER_NAME>
 
 Query Parameters
 ----------------
@@ -46,7 +48,9 @@ Query Parameters
    * - ``origin``
      - Identifies the monitoring product. Must be one of the supported origins listed under `Integrations`_ below.
    * - ``account_id``
-     - Your Robusta account ID, found in ``generated_values.yaml``.
+     - Your Robusta account ID, found in the Robusta UI under **Settings → General**.
+   * - ``cluster``
+     - Recommended. The cluster to file the alert under — use the exact name shown in the Robusta UI. Overrides any cluster in the alert payload. If omitted, the cluster is taken from the payload, or silently defaults to ``external``.
 
 Authentication
 --------------
@@ -65,7 +69,7 @@ Example Request
 .. robusta-code:: bash
 
     curl --location --request POST \
-      'https://api.robusta.dev/webhooks?type=alert&origin=datadog&account_id=ACCOUNT_ID' \
+      'https://api.robusta.dev/webhooks?type=alert&origin=datadog&account_id=ACCOUNT_ID&cluster=CLUSTER_NAME' \
       --header 'Authorization: Bearer API_KEY' \
       --header 'Content-Type: application/json' \
       --data-raw '{ "title": "High error rate", "severity": "high" }'
@@ -175,6 +179,11 @@ Incident Management
         :link: send-events/opsgenie
         :link-type: doc
 
+    .. grid-item-card:: :octicon:`pulse;1em;` Jira Service Management
+        :class-card: sd-bg-light sd-bg-text-light
+        :link: send-events/jsm
+        :link-type: doc
+
     .. grid-item-card:: :octicon:`pulse;1em;` Rootly
         :class-card: sd-bg-light sd-bg-text-light
         :link: send-events/rootly
@@ -185,6 +194,11 @@ Other
 
 .. grid:: 1 1 2 3
     :gutter: 3
+
+    .. grid-item-card:: :octicon:`pulse;1em;` F5 Distributed Cloud
+        :class-card: sd-bg-light sd-bg-text-light
+        :link: send-events/f5
+        :link-type: doc
 
     .. grid-item-card:: :octicon:`pulse;1em;` Nagios
         :class-card: sd-bg-light sd-bg-text-light

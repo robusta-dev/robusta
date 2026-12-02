@@ -14,7 +14,16 @@ from prometrix.connect.custom_connect import CustomPrometheusConnect
 
 from robusta.core.exceptions import NoPrometheusUrlFound
 from robusta.core.model.base_params import PrometheusParams
-from robusta.core.model.env_vars import PROMETHEUS_SSL_ENABLED, SERVICE_CACHE_TTL_SEC
+from robusta.core.model.env_vars import (
+    DISABLE_ALERTMANAGER_DISCOVERY,
+    DISABLE_PROMETHEUS_DISCOVERY,
+    HOLMES_DISCOVERY_NAMESPACE,
+    PROMETHEUS_SSL_ENABLED,
+    PROMETHEUS_TENANT_HEADER,
+    PROMETHEUS_TENANT_LABEL,
+    SERVICE_CACHE_TTL_SEC,
+)
+from robusta.integrations.kubernetes.api_client_utils import get_namespace_labels
 from robusta.utils.service_discovery import find_service_url
 
 AZURE_RESOURCE = os.environ.get("AZURE_RESOURCE", "https://prometheus.monitor.azure.com")
@@ -31,6 +40,21 @@ AWS_SERVICE_NAME = os.environ.get("AWS_SERVICE_NAME", "aps")
 AWS_REGION = os.environ.get("AWS_REGION")
 AWS_ASSUME_ROLE = os.environ.get("AWS_ASSUME_ROLE")
 VICTORIA_METRICS_CONFIGURED = os.environ.get("VICTORIA_METRICS_CONFIGURED", "false").lower() == "true"
+
+
+def get_namespace_tenant(namespace: str) -> Optional[str]:
+    """
+    Multi-tenant Prometheus (e.g. Mimir): the tenant of a namespace, which is the value of its PROMETHEUS_TENANT_LABEL
+    label, read from the cached namespace data (NAMESPACE_DATA_TTL). None when the namespace has no such label.
+    Call it only with PROMETHEUS_TENANT_LABEL set.
+    """
+    try:
+        tenant = (get_namespace_labels(namespace) or {}).get(PROMETHEUS_TENANT_LABEL)
+    except KeyError:  # a namespace created after the last reload, or deleted
+        tenant = None
+    if not tenant:
+        logging.debug(f"No '{PROMETHEUS_TENANT_LABEL}' label on namespace {namespace}, using the default tenant")
+    return tenant
 
 
 def generate_prometheus_config(prometheus_params: PrometheusParams) -> PrometheusConfig:
@@ -56,6 +80,12 @@ def generate_prometheus_config(prometheus_params: PrometheusParams) -> Prometheu
         
     if prometheus_params.prometheus_additional_headers:
         baseconfig["headers"] = prometheus_params.prometheus_additional_headers
+
+    if PROMETHEUS_TENANT_LABEL and prometheus_params.namespace:
+        tenant = get_namespace_tenant(prometheus_params.namespace)
+        if tenant:
+            # A new dict that replaces any tenant header from global_config or the request, leaving theirs unchanged
+            baseconfig["headers"] = {**baseconfig.get("headers", {}), PROMETHEUS_TENANT_HEADER: tenant}
 
     # aws config
     if AWS_REGION:
@@ -113,17 +143,17 @@ class ServiceDiscovery:
     cache: TTLCache = TTLCache(maxsize=5, ttl=SERVICE_CACHE_TTL_SEC)
 
     @classmethod
-    def find_url(cls, selectors: List[str], error_msg: str) -> Optional[str]:
+    def find_url(cls, selectors: List[str], error_msg: str, namespace: Optional[str] = None) -> Optional[str]:
         """
         Try to autodiscover the url of an in-cluster service
         """
-        cache_key = ",".join(selectors)
+        cache_key = ",".join(selectors) + (f"|{namespace}" if namespace else "")
         cached_value = cls.cache.get(cache_key)
         if cached_value:
             return cached_value
 
         for label_selector in selectors:
-            service_url = find_service_url(label_selector)
+            service_url = find_service_url(label_selector, namespace=namespace)
             if service_url:
                 cls.cache[cache_key] = service_url
                 return service_url
@@ -135,6 +165,9 @@ class ServiceDiscovery:
 class PrometheusDiscovery(ServiceDiscovery):
     @classmethod
     def find_prometheus_url(cls) -> Optional[str]:
+        if DISABLE_PROMETHEUS_DISCOVERY:
+            logging.debug("Prometheus auto-discovery is disabled (DISABLE_PROMETHEUS_DISCOVERY)")
+            return None
         return super().find_url(
             selectors=[
                 "app=kube-prometheus-stack-prometheus",
@@ -154,6 +187,9 @@ class PrometheusDiscovery(ServiceDiscovery):
 
     @classmethod
     def find_vm_url(cls) -> Optional[str]:
+        if DISABLE_PROMETHEUS_DISCOVERY:
+            logging.debug("Victoria Metrics auto-discovery is disabled (DISABLE_PROMETHEUS_DISCOVERY)")
+            return None
         return super().find_url(
             selectors=[
                 "app.kubernetes.io/name=vmsingle",
@@ -168,6 +204,9 @@ class PrometheusDiscovery(ServiceDiscovery):
 class AlertManagerDiscovery(ServiceDiscovery):
     @classmethod
     def find_alert_manager_url(cls) -> Optional[str]:
+        if DISABLE_ALERTMANAGER_DISCOVERY:
+            logging.debug("Alertmanager auto-discovery is disabled (DISABLE_ALERTMANAGER_DISCOVERY)")
+            return None
         return super().find_url(
             selectors=[
                 "app=kube-prometheus-stack-alertmanager",
@@ -185,8 +224,6 @@ class AlertManagerDiscovery(ServiceDiscovery):
 
 
 class HolmesDiscovery(ServiceDiscovery):
-    MODEL_NAME_URL = "/api/model"
-
     @classmethod
     def find_holmes_url(cls, holmes_url: Optional[str] = None) -> Optional[str]:
         if holmes_url:
@@ -195,4 +232,5 @@ class HolmesDiscovery(ServiceDiscovery):
         return super().find_url(
             selectors=["app=holmes"],
             error_msg="Holmes url could not be found.",
+            namespace=HOLMES_DISCOVERY_NAMESPACE or None,
         )

@@ -22,8 +22,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in ``generated_values.yaml`` or
-  under **Settings → Workspace** in the Robusta UI.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
 * A Robusta API key with ``Read/Write`` access to alerts, generated
   under **Settings → API Keys → New API Key**.
 * Sentry **Owner** or **Manager** role on the org (lower roles can't
@@ -34,10 +33,13 @@ Webhook URL
 
 .. robusta-code::
 
-    https://api.robusta.dev/webhooks?type=alert&origin=sentry&account_id=<ACCOUNT_ID>&token=<ROBUSTA_API_KEY>
+    https://api.robusta.dev/webhooks?type=alert&origin=sentry&account_id=<ACCOUNT_ID>&cluster=<CLUSTER_NAME>&token=<ROBUSTA_API_KEY>
 
-Replace ``<ACCOUNT_ID>`` with your Robusta account id and
-``<ROBUSTA_API_KEY>`` with the API key you just generated.
+Replace ``<ACCOUNT_ID>`` with your Robusta account id,
+``<ROBUSTA_API_KEY>`` with the API key you just generated, and
+``<CLUSTER_NAME>`` with your cluster's name exactly as it appears in
+the Robusta UI. If ``cluster`` is omitted, alerts are filed under a
+generic ``external`` cluster.
 
 .. note::
 

@@ -2,7 +2,7 @@ import logging
 from typing import List, Optional
 
 from hikaru.model.rel_1_26 import Job, Node
-from pydantic import BaseModel
+from pydantic.v1 import BaseModel
 
 from robusta.api import (
     ActionException,
@@ -125,16 +125,6 @@ def warning_events_report(event: EventChangeEvent, params: WarningEventReportPar
             description = format_event_templated_string(subject, event_group_param.description)
         break
     finding = build_event_finding(event=event, aggregation_key=aggregation_key, description=description)
-    event.add_finding(finding)
-
-
-@action
-def event_report(event: EventChangeEvent):
-    """
-    Create finding based on the kubernetes event
-    """
-    aggregation_key = f"Kubernetes{event.obj.type}Event"
-    finding = build_event_finding(event=event, aggregation_key=aggregation_key, description=event.obj.note)
     event.add_finding(finding)
 
 

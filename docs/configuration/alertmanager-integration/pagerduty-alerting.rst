@@ -29,7 +29,7 @@ Step 1: Create a Robusta API Key
 
 Step 2: Get Your Account ID
 -------------------------------
-1. From your Robusta ``generated_values.yaml`` file, locate and copy the ``account_id``.
+1. In the Robusta UI, go to **Settings → General** and copy your ``account_id``.
    It will look like:
 
 .. code-block::
@@ -143,7 +143,7 @@ Step 3: Add a Webhook Action
 
 Step 4: Route Matching
 ---------------------------
-In the routing configuration, route it to the the service of your choice or you can do it dynamically by setting the route to:
+In the routing configuration, route it to the service of your choice or you can do it dynamically by setting the route to:
 
 .. code-block::
 

@@ -1,7 +1,8 @@
 import base64
+import logging
 from typing import Dict, List, Optional, Union, cast
 
-from pydantic import BaseModel, SecretStr, root_validator, validator
+from pydantic.v1 import BaseModel, SecretStr, root_validator, validator
 
 from robusta.core.playbooks.playbook_utils import get_env_replacement, replace_env_vars_values
 from robusta.core.sinks.datadog.datadog_sink_params import DataDogSinkConfigWrapper
@@ -12,6 +13,7 @@ from robusta.core.sinks.jira.jira_sink_params import JiraSinkConfigWrapper
 from robusta.core.sinks.kafka.kafka_sink_params import KafkaSinkConfigWrapper
 from robusta.core.sinks.mattermost.mattermost_sink_params import MattermostSinkConfigWrapper
 from robusta.core.sinks.msteams.msteams_sink_params import MsTeamsSinkConfigWrapper
+from robusta.core.sinks.msteams_graph.msteams_graph_sink_params import MsTeamsGraphSinkConfigWrapper
 from robusta.core.sinks.opsgenie.opsgenie_sink_params import OpsGenieSinkConfigWrapper
 from robusta.core.sinks.pagerduty.pagerduty_sink_params import PagerdutyConfigWrapper
 from robusta.core.sinks.robusta.robusta_sink_params import RobustaSinkConfigWrapper
@@ -32,6 +34,14 @@ from robusta.model.playbook_definition import PlaybookDefinition
 from robusta.utils.base64_utils import is_base64_encoded
 from robusta.core.sinks.sink_config import SinkConfigBase
 from robusta.core.sinks.incidentio.incidentio_sink_params import IncidentioSinkConfigWrapper
+
+
+REMOVED_HELM_RELEASE_TRIGGERS = {"on_helm_release_unhealthy", "on_helm_release_fail", "on_helm_release_deploy"}
+REMOVED_HELM_RELEASE_ACTIONS = {"helm_status_enricher"}
+
+
+def _has_removed_key(entry, removed: set) -> bool:
+    return isinstance(entry, dict) and bool(removed & entry.keys())
 
 
 class PlaybookRepo(BaseModel):
@@ -60,6 +70,7 @@ class RunnerConfig(BaseModel):
                 DataDogSinkConfigWrapper,
                 KafkaSinkConfigWrapper,
                 MsTeamsSinkConfigWrapper,
+                MsTeamsGraphSinkConfigWrapper,
                 RocketchatSinkConfigWrapper,
                 OpsGenieSinkConfigWrapper,
                 TelegramSinkConfigWrapper,
@@ -82,9 +93,43 @@ class RunnerConfig(BaseModel):
         ]
     ]
     light_actions: Optional[List[str]]
+    command_actions: Optional[List[str]] = []
     global_config: Optional[dict] = {}
     active_playbooks: Optional[List[PlaybookDefinition]] = []
     alert_relabel: Optional[List[AlertRelabel]] = []
+
+    @validator("active_playbooks", pre=True)
+    def drop_helm_release_playbooks(cls, playbooks):
+        if not isinstance(playbooks, list):
+            return playbooks
+        kept = []
+        for playbook in playbooks:
+            triggers = playbook.get("triggers") if isinstance(playbook, dict) else None
+            actions = playbook.get("actions") if isinstance(playbook, dict) else None
+            if not isinstance(triggers, list) or not isinstance(actions, list):
+                kept.append(playbook)
+                continue
+            other_triggers = [t for t in triggers if not _has_removed_key(t, REMOVED_HELM_RELEASE_TRIGGERS)]
+            other_actions = [a for a in actions if not _has_removed_key(a, REMOVED_HELM_RELEASE_ACTIONS)]
+            if len(other_triggers) == len(triggers) and len(other_actions) == len(actions):
+                kept.append(playbook)
+                continue
+            removed = sorted(
+                key
+                for entry in triggers + actions
+                if isinstance(entry, dict)
+                for key in entry.keys() & (REMOVED_HELM_RELEASE_TRIGGERS | REMOVED_HELM_RELEASE_ACTIONS)
+            )
+            if other_triggers and other_actions:
+                kept.append({**playbook, "triggers": other_triggers, "actions": other_actions})
+                outcome = f"Removed {removed} from the playbook"
+            else:
+                outcome = f"Skipping the playbook that uses {removed}"
+            name = f" {playbook['name']}" if playbook.get("name") else ""
+            logging.error(
+                f"{outcome}{name}: Helm releases monitoring is no longer supported, remove it from your playbooks"
+            )
+        return kept
 
     @root_validator()
     def ensure_unique_sink_name(cls, val: Dict) -> Dict:

@@ -1,3 +1,4 @@
+{{- if (dig "enabled" true .Values.runner) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,40 +35,16 @@ spec:
       serviceAccountName: {{ include "robusta.fullname" . }}-runner-service-account
       {{- end }}
       automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
-      {{- if .Values.runner.imagePullSecrets }}
+      {{- $pullSecrets := .Values.runner.imagePullSecrets | default .Values.global.imagePullSecrets }}
+      {{- if $pullSecrets }}
       imagePullSecrets:
-      {{- toYaml .Values.runner.imagePullSecrets | nindent 6 }}
+      {{- toYaml $pullSecrets | nindent 6 }}
       {{- end }}
       {{- with .Values.runner.securityContext.pod }}
       securityContext:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if .Values.runner.dnsConfig.enabled }}
-      {{- $policy := .Values.runner.dnsConfig.policy }}
-      {{- $hasConfig := or .Values.runner.dnsConfig.nameservers .Values.runner.dnsConfig.searches .Values.runner.dnsConfig.options }}
-
-      {{- if and (eq $policy "None") (not $hasConfig) }}
-        {{- fail "dnsConfig: when dnsPolicy is 'None', you must set at least one of nameservers, searches, or options" }}
-      {{- end }}
-      dnsPolicy: {{ $policy | quote }}
-      {{- if $hasConfig }}
-      dnsConfig:
-        {{- with .Values.runner.dnsConfig.nameservers }}
-        nameservers:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with .Values.runner.dnsConfig.searches }}
-        searches:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-        {{- with .Values.runner.dnsConfig.options }}
-        options:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
-      {{- end }}
-      {{ else }}
-      dnsPolicy: ClusterFirst
-      {{- end }}
+      {{- include "robusta.dnsConfig" .Values.runner.dnsConfig | nindent 6 }}
       {{- if .Values.runner.hardenedFs }}
       initContainers:
       - name: setup-venv
@@ -120,14 +97,15 @@ spec:
             value: {{ .Values.runner.sendAdditionalTelemetry | quote }}
           - name: LOG_LEVEL
             value: {{ .Values.runner.log_level }}
+          - name: ENABLE_JSON_LOGS_FORMAT
+            value: {{ .Values.global.enableJsonLogsFormat | default false | quote }}
           - name: INSTALLATION_NAMESPACE
             valueFrom:
               fieldRef:
                 fieldPath: metadata.namespace
-          {{- if not .Values.monitorHelmReleases }}
+          # keeps runner images older than this chart from listing Secrets during discovery
           - name: DISABLE_HELM_MONITORING
             value: "True"
-          {{- end }}
           {{- if .Values.enableHolmesGPT }}
           - name: HOLMES_ENABLED
             value: "True"
@@ -146,9 +124,19 @@ spec:
             value: {{ .Values.global.clusterDomain }}
           - name: SET_KRR_SECURITY_CONTEXT
             value: {{ .Values.runner.setKRRSecurityContext | quote }}
+          {{- range $flag, $enabled := .Values.runner.rbac }}
+          {{- if or (hasPrefix "enable" $flag) (hasPrefix "disable" $flag) }}
+          - name: {{ $flag | snakecase | upper }}
+            value: {{ $enabled | quote }}
+          {{- end }}
+          {{- end }}
           {{- if .Values.openshift.enabled }}
           - name: IS_OPENSHIFT
             value: "True"
+          {{- end }}
+          {{- if include "robusta.krrCronJobEnabled" . }}
+          - name: KRR_CRONJOB_ENABLED
+            value: "true"
           {{- end }}
           {{- if .Values.argoRollouts }}
           - name: ARGO_ROLLOUTS
@@ -159,6 +147,21 @@ spec:
             value: {{ .Values.runner.customCRD | toJson | squote }}
             
           {{- end -}}
+          {{- if .Values.runner.rbac.namespaceScoped }}
+          # namespace-scoped runner defaults; entries in runner.additional_env_vars override them
+          - name: DISABLE_DISCOVERY
+            value: "true"
+          - name: CLUSTER_STATS_NAMESPACE
+            value: {{ .Release.Namespace | quote }}
+          - name: NAMESPACE_DATA_MODE
+            value: "namespaced"
+          - name: HOLMES_DISCOVERY_NAMESPACE
+            value: {{ .Release.Namespace | quote }}
+          - name: DISABLE_PROMETHEUS_DISCOVERY
+            value: "true"
+          - name: DISABLE_ALERTMANAGER_DISCOVERY
+            value: "true"
+          {{- end }}
           {{- if kindIs "string" .Values.runner.additional_env_vars }}
           {{- fail "The `additional_env_vars` string value is deprecated. Change the `additional_env_vars` value to an array" -}}
           {{- end }}
@@ -205,29 +208,8 @@ spec:
           limits:
             memory: {{ if .Values.isSmallCluster }}"512Mi"{{ else if .Values.runner.resources.limits.memory }}{{ .Values.runner.resources.limits.memory | quote }}{{ else }}{{ .Values.runner.resources.requests.memory | quote }}{{ end }}
             {{ if .Values.runner.resources.limits.cpu }}cpu: {{ .Values.runner.resources.limits.cpu | quote }}{{ end }}
-      {{- if .Values.grafanaRenderer.enableContainer }}
-      - name: grafana-renderer
-        {{- if .Values.grafanaRenderer.image }}
-        image: {{ .Values.grafanaRenderer.image }}
-        {{ else }}
-        image: {{ .Values.image.registry }}/{{ .Values.grafanaRenderer.imageName }}
-        {{- end }}
-        imagePullPolicy: {{ .Values.grafanaRenderer.imagePullPolicy }}
-        {{- with .Values.grafanaRenderer.securityContext.container }}
-        securityContext:
-        {{- toYaml . | nindent 12 }}
-        {{- end }}
-        lifecycle:
-          preStop:
-            exec:
-              command: ["bash", "-c", "kill -SIGINT 1"]
-        resources:
-          requests:
-            cpu: {{ .Values.grafanaRenderer.resources.requests.cpu }}
-            memory: {{ if .Values.isSmallCluster }}"64Mi"{{ else }}{{ .Values.grafanaRenderer.resources.requests.memory | quote }}{{ end }}
-          limits:
-            memory: {{ if .Values.isSmallCluster }}"64Mi"{{ else if .Values.grafanaRenderer.resources.limits.memory }}{{ .Values.grafanaRenderer.resources.limits.memory | quote }}{{ else }}{{ .Values.grafanaRenderer.resources.requests.memory | quote }}{{ end }}
-            {{ if .Values.grafanaRenderer.resources.limits.cpu }}cpu: {{ .Values.grafanaRenderer.resources.limits.cpu | quote }}{{ end }}
+      {{- if (.Values.grafanaRenderer).enableContainer }}
+      {{- fail "grafanaRenderer was removed, and the deployment_status_report and report_rendering_task actions that used it are deprecated. Remove grafanaRenderer from your values. To add graphs to alerts, use custom_graph_enricher: https://docs.robusta.dev/master/playbook-reference/actions/event-enrichment.html#custom-graph-enricher" }}
       {{- end }}
       volumes:
         - name: playbooks-config-secret
@@ -356,4 +338,4 @@ type: Opaque
 stringData:
   SENTRY_DSN: {{ $sentryDsn }}
 {{- end }}
-
+{{- end }}

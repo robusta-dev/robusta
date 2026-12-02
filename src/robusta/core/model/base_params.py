@@ -2,7 +2,7 @@ import logging
 from enum import Enum, auto
 from typing import Any, Dict, List, Optional, Union
 
-from pydantic import BaseModel, SecretStr, validator, Field
+from pydantic.v1 import BaseModel, SecretStr, validator
 
 from robusta.integrations import openshift
 from robusta.utils.documented_pydantic import DocumentedModel
@@ -91,171 +91,6 @@ class HolmesParams(ActionParams):
         return v
 
 
-class AIInvestigateParams(HolmesParams):
-    """
-    :var resource: The resource related to this investigation. A resource has a `name` and `kind`, and may have `namespace` and `node`
-    :var investigation_type: The type of investigation: issue/analyze_problems
-    :var runbooks: List of human readable recommended runbooks that holmes can use for the investigation.
-    :var ask: Override question to ask holmes
-    :var context: Additional information that can assist with the investigation
-    :var sections: Sections that Holmes should return. Dictionary where the key is the section's title and the value a description for Holmes (LLM)
-
-    :example ask: What are all the issues in my cluster right now?
-    :example runbooks: ["Try to get the pod logs and find errors", "get the pod yaml and check if there are finalizers"]
-    """
-
-    resource: Optional[ResourceInfo]
-    investigation_type: str
-    runbooks: Optional[List[str]]
-    ask: Optional[str]
-    context: Optional[Dict[str, Any]]
-    sections: Optional[Dict[str, str]] = None
-    stream: bool = False
-
-
-class HolmesToolsResult(BaseModel):
-    """
-    :var name: Name of the tool.
-    :var description: Description of the tool.
-    :var output: Output of the tool.
-    """
-
-    name: str
-    description: str
-    output: str
-
-
-class HolmesInvestigationResult(BaseModel):
-    """
-    :var result: A dictionary containing the summary of the issue investigation.
-    :var tools: A list of dictionaries where each dictionary contains information
-                about the tool, its name, description and output.
-
-    It is based on the holmes investigation saved to Evidence table.
-    """
-
-    result: str
-    tools: Optional[List[HolmesToolsResult]] = []
-
-
-class HolmesConversationHistory(BaseModel):
-    """
-    :var ask: A prompt sent by user.
-    :var answer: HolmesInvestigationResult object that contains result of holmes_conversation action investigation
-                 for the prompt.
-    """
-
-    ask: str
-    answer: HolmesInvestigationResult
-
-
-class HolmesIssueChatParamsContext(BaseModel):
-    """
-    :var investigation_result: HolmesInvestigationResult object that contains investigation saved to Evidence table by frontend for the issue.
-    :var issue_type: aggregation key of the issue
-    :var robusta_issue_id: id of the issue
-    :var labels: labels from the issue
-    """
-
-    investigation_result: HolmesInvestigationResult
-    issue_type: str
-    robusta_issue_id: Optional[str] = None
-    labels: Optional[Dict[str, str]] = None
-
-
-# will be deprecated later alongside with holmes_conversation action
-class HolmesOldConversationIssueContext(HolmesIssueChatParamsContext):
-    """
-    :var conversation_history: List of HolmesConversationHistory objects that contain previous user prompts and responses.
-    :var source: source of the issue
-    """
-
-    conversation_history: Optional[list[HolmesConversationHistory]] = []
-    source: Optional[str] = None
-
-
-class ConversationType(str, Enum):
-    """
-    Conversation types for holmes_conversation action
-    """
-
-    ISSUE = "issue"
-
-
-class ToolApprovalDecision(BaseModel):
-    """Represents a user's decision on a tool approval."""
-
-    tool_call_id: str
-    approved: bool
-    save_prefixes: Optional[List[str]] = None  # Prefixes to remember for session
-    decision: Optional[Dict[str, Any]] = None  # Structured decision data (e.g. OAuth callback params). Parsed by Holmes.
-
-
-class HolmesChatParams(HolmesParams):
-    """
-    :var ask: User's prompt for holmes
-
-    This class allows extra fields to be passed through to Holmes.
-    Any additional parameters received will be forwarded to the Holmes server,
-    allowing client/server upgrades without requiring changes to this middleware.
-    """
-
-    ask: str
-    conversation_history: Optional[list[dict]] = None
-    render_graph_images: bool = False
-    stream: bool = Field(default=False)
-    enable_tool_approval: bool = Field(default=False)
-    tool_decisions: Optional[List[ToolApprovalDecision]] = None
-    additional_system_prompt: Optional[str] = None
-    request_type: Optional[str] = None
-    request_source: Optional[str] = None
-    user_email: Optional[str] = None
-    source_ref: Optional[str] = None
-    conversation_id: Optional[str] = None
-    conversation_source: Optional[str] = None
-    is_internal: Optional[bool] = None
-    meta: Optional[Dict[str, Any]] = None
-
-    class Config:
-        extra = "allow"
-
-
-class HolmesIssueChatParams(HolmesChatParams):
-    resource: Optional[ResourceInfo] = ResourceInfo()
-    context: HolmesIssueChatParamsContext
-
-
-class HolmesOAuthParams(ActionParams):
-    """
-    Forwards OAuth callback data to Holmes.
-    Params are intentionally generic (extra=allow) — the actual contract
-    is defined by Holmes and can evolve without runner changes.
-
-    :var toolset_name: The MCP toolset to authenticate
-    """
-
-    toolset_name: str
-
-    class Config:
-        extra = "allow"
-
-
-class HolmesConversationParams(HolmesParams):
-    """
-    :var resource: The resource related to this investigation. A resource has a `name` and `kind`, and may have `namespace` and `node`
-    :var ask: Override question to ask holmes
-    :var context: Additional information that can assist with the investigation
-    :var conversation_type: Type of a conversation issue/service/generic_ask (ConversationType)
-    """
-
-    ask: str
-    resource: Optional[ResourceInfo] = ResourceInfo()
-    context: HolmesOldConversationIssueContext
-    conversation_type: ConversationType
-    include_tool_calls: bool = True
-    include_tool_call_results: bool = True
-
-
 class NamespacedResourcesParams(ActionParams):
     """
     :var name: Resource name
@@ -264,6 +99,45 @@ class NamespacedResourcesParams(ActionParams):
 
     name: str
     namespace: str
+
+
+# Parameters taken from the runner's configuration only, never from the parameters of an individual action request.
+CONFIG_ONLY_PARAMS = frozenset(
+    {
+        # identity and metadata of the pods the runner creates
+        "serviceAccountName",
+        "service_account_name",
+        "custom_annotations",
+        # command line arguments of the KRR and Popeye scan jobs
+        "krr_args",
+        "popeye_args",
+        "args",
+        # simulated alerts take their query link from the configuration
+        "generator_url",
+        # where the runner connects to Prometheus, AlertManager, Grafana and Holmes, and with which credentials
+        "prometheus_url",
+        "prometheus_url_query_string",
+        "prometheus_auth",
+        "prometheus_graphs_overrides",
+        "alertmanager_url",
+        "alertmanager_flavor",
+        "alertmanager_auth",
+        "alertmanager_additional_headers",
+        "grafana_url",
+        "grafana_api_key",
+        "holmes_url",
+    }
+)
+
+
+def drop_config_only_params(action_params: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Remove the parameters an action request may not set, so the configured values apply."""
+    if not action_params:
+        return action_params
+    dropped = sorted(CONFIG_ONLY_PARAMS.intersection(action_params))
+    if dropped:
+        logging.warning(f"Ignoring action request parameters that are taken from the configuration only: {dropped}")
+    return {name: value for name, value in action_params.items() if name not in CONFIG_ONLY_PARAMS}
 
 
 class PodRunningParams(ActionParams):
@@ -299,16 +173,6 @@ class FindingKeyParams(ActionParams):
     finding_key: str = "DEFAULT"
 
 
-class BashParams(PodRunningParams):
-    """
-    :var bash_command: Bash command to execute on the target.
-
-    :example bash_command: ls -l /etc/data/db
-    """
-
-    bash_command: str
-
-
 class PrometheusParams(ActionParams):
     """
     :var prometheus_url: Prometheus url. If omitted, we will try to find a prometheus instance in the same cluster
@@ -317,6 +181,7 @@ class PrometheusParams(ActionParams):
     :var prometheus_additional_headers: additional HTTP headers (if defined) to add to every prometheus query
     :var prometheus_additional_labels: A dictionary of additional labels needed for multi-cluster prometheus
     :var add_additional_labels: adds the additional labels (if defined) to the query
+    :var namespace: the namespace the queries are about. With PROMETHEUS_TENANT_LABEL set, its label picks the tenant
 
     :example prometheus_url: "http://prometheus-k8s.monitoring.svc.cluster.local:9090"
     :example prometheus_auth: Basic YWRtaW46cGFzc3dvcmQ=
@@ -333,6 +198,7 @@ class PrometheusParams(ActionParams):
     prometheus_additional_headers: Optional[Dict[str, str]] = None
     prometheus_additional_labels: Optional[Dict[str, str]] = None
     add_additional_labels: bool = True
+    namespace: Optional[str] = None
     prometheus_graphs_overrides: Optional[List[OverrideGraph]] = None
 
     @validator("prometheus_url", allow_reuse=True)
@@ -490,18 +356,6 @@ class GrafanaAnnotationParams(GrafanaParams):
     custom_tags: List[str] = None
 
 
-class ProcessParams(PodRunningParams):
-    """
-    :var process_substring: process name (or substring).
-    :var pid: pid
-    :var interactive: if more than one process matches, interactively ask which process to choose.
-    """
-
-    process_substring: str = ""
-    pid: int = None
-    interactive: bool = True
-
-
 class EventEnricherParams(ActionParams):
     max_events: int = 8
     included_types: List[str] = ["Warning", "Normal"]
@@ -545,7 +399,6 @@ class OomKillParams(OOMGraphEnricherParams, PodRunningParams):
     attach_logs: Optional[bool] = False
     container_memory_graph: Optional[bool] = False
     node_memory_graph: Optional[bool] = False
-    dmesg_log: Optional[bool] = False
 
     def __init__(
         self,
