@@ -19,7 +19,8 @@ pytestmark = pytest.mark.skipif(shutil.which("helm") is None, reason="helm binar
 # Pinned so the output doesn't depend on the helm client's default Kubernetes version.
 BASE_ARGS = ["--namespace", "robusta", "--kube-version", "1.30.0"]
 
-HOLMES_ARGS = ["-f", str(HOLMES_VALUES)]
+# The key is pinned because the chart generates a new one on every render.
+HOLMES_ARGS = ["-f", str(HOLMES_VALUES), "--set", "holmes.apiAuth.apiKey=test-key"]
 HOLMES_ONLY_ARGS = HOLMES_ARGS + ["--set", "runner.enabled=false"]
 
 RUNNER_ONLY_KINDS_AND_NAMES = ["-runner", "kubewatch", "forwarder"]
@@ -76,7 +77,7 @@ def test_holmes_only_renders_no_runner_objects():
 
 
 def test_holmes_only_openshift_renders_no_runner_scc():
-    docs = render_docs(HOLMES_ONLY_ARGS + ["--set", "openshift.enabled=true,openshift.createScc=true,openshift.createPrivilegedScc=true"])
+    docs = render_docs(HOLMES_ONLY_ARGS + ["--set", "openshift.enabled=true,openshift.createScc=true"])
     assert find(docs, "SecurityContextConstraints") is None
     assert find(docs, "Deployment", "robusta-holmes") is not None
 

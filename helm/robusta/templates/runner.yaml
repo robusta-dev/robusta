@@ -124,9 +124,19 @@ spec:
             value: {{ .Values.global.clusterDomain }}
           - name: SET_KRR_SECURITY_CONTEXT
             value: {{ .Values.runner.setKRRSecurityContext | quote }}
+          {{- range $flag, $enabled := .Values.runner.rbac }}
+          {{- if or (hasPrefix "enable" $flag) (hasPrefix "disable" $flag) }}
+          - name: {{ $flag | snakecase | upper }}
+            value: {{ $enabled | quote }}
+          {{- end }}
+          {{- end }}
           {{- if .Values.openshift.enabled }}
           - name: IS_OPENSHIFT
             value: "True"
+          {{- end }}
+          {{- if include "robusta.krrCronJobEnabled" . }}
+          - name: KRR_CRONJOB_ENABLED
+            value: "true"
           {{- end }}
           {{- if .Values.argoRollouts }}
           - name: ARGO_ROLLOUTS

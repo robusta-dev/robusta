@@ -139,9 +139,6 @@ MAX_ALLOWED_RULES_PER_CRD_ALERT = int(os.environ.get("MAX_ALLOWED_RULES_PER_CRD_
 
 IMAGE_REGISTRY = os.environ.get("IMAGE_REGISTRY", "robustadev")
 
-FIO_IMAGE = os.environ.get("FIO_IMAGE", "robusta-fio-benchmark:1.0")
-DISK_TOOLS_IMAGE = os.environ.get("DISK_TOOLS_IMAGE", "disk-tools:1.8")
-
 CLUSTER_DOMAIN = os.environ.get("CLUSTER_DOMAIN", "cluster.local")
 
 IS_OPENSHIFT = load_bool("IS_OPENSHIFT", False)
@@ -176,5 +173,13 @@ SENTRY_ENABLED = SEND_ADDITIONAL_TELEMETRY and SENTRY_DSN
 # enable custom CRDs supported by robusta "["StrimziPodSet", "Cluster"]"
 CUSTOM_CRD = json.loads(os.environ.get("CUSTOM_CRD", "[]"))
 SET_KRR_SECURITY_CONTEXT = load_bool("SET_KRR_SECURITY_CONTEXT", False)
+KRR_CRONJOB_ENABLED = load_bool("KRR_CRONJOB_ENABLED", False)
+ENABLE_POD_DELETE = load_bool("ENABLE_POD_DELETE", False)
+ENABLE_JOB_DELETE = load_bool("ENABLE_JOB_DELETE", False)
+ENABLE_NODE_EDIT = load_bool("ENABLE_NODE_EDIT", False)
+ENABLE_POD_EVICT = load_bool("ENABLE_POD_EVICT", False)
+ENABLE_ROBUSTA_CONFIG_MAP_CREATE = load_bool("ENABLE_ROBUSTA_CONFIG_MAP_CREATE", False)
+ENABLE_ROBUSTA_CONFIG_MAP_EDIT = load_bool("ENABLE_ROBUSTA_CONFIG_MAP_EDIT", False)
+DISABLE_CREATE_FROM_SERVICE_ACCOUNT = load_bool("DISABLE_CREATE_FROM_SERVICE_ACCOUNT", False)
 
 KUBECTL_CMD_TIMEOUT_SEC=int(os.environ.get("KUBECTL_CMD_TIMEOUT_SEC", 180))
