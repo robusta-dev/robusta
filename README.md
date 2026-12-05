@@ -204,13 +204,13 @@ Robusta integrates with a variety of tools and platforms. Click on any logo to l
       </a>
     </td>
     <!-- <td align="center" width="100">
-      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/embedded-prometheus.rst">
+      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/embedded-prometheus.html">
         <img src="./docs/images/integration_logos/prometheus-icon.png" alt="kube-prometheus-stack" width="40">
         <br><strong>kube-prometheus-stack</strong>
       </a>
     </td> -->
     <td align="center" width="100">
-      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/outofcluster-prometheus.rst">
+      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/outofcluster-prometheus.html">
         <img src="./docs/images/integration_logos/thanos-logo.svg" alt="Thanos" width="40">
         <br><strong>Thanos</strong>
       </a>
@@ -218,7 +218,7 @@ Robusta integrates with a variety of tools and platforms. Click on any logo to l
   </tr>
   <tr>
     <td align="center" width="100">
-      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/aws-managed-prometheus.html">
+      <a href="https://docs.robusta.dev/master/configuration/alertmanager-integration/eks-managed-prometheus.html">
         <img src="./docs/images/integration_logos/aws-managed-prometheus-logo.svg" alt="AWS Managed Prometheus" width="40">
         <br><strong>AWS Managed Prometheus</strong>
       </a>
