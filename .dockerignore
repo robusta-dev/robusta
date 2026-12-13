@@ -1,0 +1,10 @@
+# Only the paths the Dockerfile copies.
+*
+!pyproject.toml
+!poetry.lock
+!src/
+!playbooks/
+!scripts/client_configuration_get_default_patch.diff
+!bin/go-cve-rebuild/
+**/__pycache__
+**/*.pyc

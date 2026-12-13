@@ -1,7 +1,9 @@
+CHECK_CHART_FILES="$(cd "$(dirname "$0")" && pwd)/check_chart_files.sh"
 rm -rf ./tmp
 mkdir ./tmp
 cd ./tmp
 helm package ../robusta
+"$CHECK_CHART_FILES" ./*.tgz || exit 1
 mkdir robusta
 mv *.tgz ./robusta
 curl https://robusta-charts.storage.googleapis.com/index.yaml > index.yaml
