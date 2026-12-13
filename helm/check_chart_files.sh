@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Fails when a packaged robusta chart holds a file git does not track.
-# helm unpacks each dependency archive into charts/<name>/.
+# helm unpacks each dependency archive in robusta/charts/ into charts/<name>/.
 set -euo pipefail
-checker="${CHECK_PACKAGE_FILES:-$(git rev-parse --show-toplevel)/scripts/check_package_files.py}"
-exec python3 "$checker" --root "$(git rev-parse --show-toplevel)/helm/robusta" \
-  --allow 'charts/holmes/*' --allow 'charts/kube-prometheus-stack/*' "$@"
+shopt -s nullglob
+root="$(git rev-parse --show-toplevel)"
+checker="${CHECK_PACKAGE_FILES:-$root/scripts/check_package_files.py}"
+deps=()
+for dep in "$root"/helm/robusta/charts/*.tgz; do
+  deps+=(--dependency "$dep")
+done
+exec python3 "$checker" --root "$root/helm/robusta" ${deps[@]+"${deps[@]}"} "$@"
