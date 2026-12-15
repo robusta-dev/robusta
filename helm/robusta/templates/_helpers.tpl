@@ -255,14 +255,20 @@ Where each integration configured in the values lives, one per line: namespace=N
 {{- define "robusta.runnerConfiguredEndpoints" -}}
 {{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url .Values.globalConfig.grafana_url -}}
 {{- range .Values.playbookRepos }}{{- $urls = append $urls .url }}{{- end -}}
-{{- range .Values.sinksConfig }}{{- $urls = append $urls (dig "kafka_sink" "kafka_url" "" .) }}{{- end -}}
+{{- range .Values.sinksConfig }}
+{{- $urls = append $urls (dig "kafka_sink" "kafka_url" "" .) }}
+{{- $urls = append $urls (dig "robusta_sink" "token" "" . | b64dec | fromJson | dig "store_url" "") }}
+{{- end -}}
+{{- range .Values.runner.additional_env_vars }}
+{{- if regexMatch "^(https?|wss?)://" (toString .value) }}{{- $urls = append $urls .value }}{{- end }}
+{{- end -}}
 {{- range compact $urls }}
-{{- $defaultPort := ternary "22" (ternary "80" "443" (hasPrefix "http://" .)) (regexMatch "^(git@|ssh://)" .) -}}
+{{- $defaultPort := ternary "22" (ternary "80" "443" (regexMatch "^(http|ws)://" .)) (regexMatch "^(git@|ssh://)" .) -}}
 {{- $address := regexReplaceAll "^([a-z+]+://)?([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
 {{- if regexMatch "^[^.]+\\.[^.]+\\.svc([.:]|$)" $address }}
 {{- printf "namespace=%s\n" (index (splitList "." $address) 1) }}
 {{- else if $address }}
-{{- printf "port=%s\n" (regexFind "[0-9]+$" $address | default $defaultPort) }}
+{{- printf "port=%s\n" (regexFind ":[0-9]+$" $address | trimPrefix ":" | default $defaultPort) }}
 {{- end }}
 {{- end }}
 {{- end -}}

@@ -518,6 +518,7 @@ def test_openshift_scc_rendering():
     assert "privileged" not in yaml.safe_dump(get_doc(docs, "ClusterRole", "runner-cluster-role"))
 
 
+ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
 NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml", "--set", "runner.networkPolicy.enabled=true"]
 
 
@@ -558,6 +559,7 @@ def namespace_peer(namespace: str) -> dict:
         ("globalConfig.alertmanager_url=http://alertmanager.alerting.svc:9093", namespace_peer("alerting")),
         ("globalConfig.grafana_url=http://grafana.dashboards.svc", namespace_peer("dashboards")),
         ("sinksConfig[1].kafka_sink.kafka_url=broker.kafka.svc:9092", namespace_peer("kafka")),
+        ("runner.additional_env_vars[0].value=http://kong.platform.svc.cluster.local/api", namespace_peer("platform")),
     ],
 )
 def test_strict_network_policy_peers_allowed_both_ways(values, peer):
@@ -579,6 +581,12 @@ def test_strict_network_policy_peers_allowed_both_ways(values, peer):
         ("playbookRepos.chaos.url=ssh://git@git.example.com:2222/playbooks.git", {2222}),
         ("playbookRepos.chaos.url=https://github.com/example/playbooks.git", set()),
         ("sinksConfig[1].kafka_sink.kafka_url=broker.example.com:9092", {9092}),
+        ("runner.additional_env_vars[0].value=http://platform.example.com/api", {80}),
+        ("runner.additional_env_vars[0].value=ws://platform.example.com:8080/relay", {8080}),
+        ("runner.additional_env_vars[0].value=wss://relay.example.com", set()),
+        ("runner.additional_env_vars[0].value=http://203.0.113.10/api", {80}),
+        ("runner.additional_env_vars[0].value=true", set()),
+        (f"sinksConfig[1].robusta_sink.token={ON_PREM_TOKEN}", {8000}),
         ("sinksConfig[1].mail_sink.mailto=mailtos://user:password@smtp.example.com", {25, 465, 587}),
         ("sinksConfig[1].kafka_sink.kafka_url=\\{\\{ env.KAFKA_URL \\}\\}", set()),
     ],
