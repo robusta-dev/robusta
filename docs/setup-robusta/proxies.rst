@@ -257,6 +257,12 @@ Connections to review before enabling the strict level:
      - Prometheus, Alertmanager, Grafana or a Kafka sink outside the cluster, set in the Helm values
      - Allowed, on the port in the URL
    * - Outbound
+     - Self-hosted Robusta platform outside the cluster, set in ``runner.additional_env_vars``
+     - Allowed, on the port in each URL
+   * - Outbound
+     - Self-hosted Robusta platform running in the same cluster
+     - ``extraEgress`` to the platform namespace (example below). Traffic to a load balancer address of the same cluster goes straight to the platform pods, so a port or ``allowedCidrs`` rule does not match it
+   * - Outbound
      - Mail sink, playbook repositories over SSH
      - Allowed, ports 25, 465 and 587 with a mail sink, and the SSH port of each repository
    * - Outbound
@@ -268,6 +274,20 @@ Connections to review before enabling the strict level:
    * - Outbound
      - Kubernetes API on another port, webhook or other sinks on a port other than 443, addresses set through environment variables or Secrets instead of the Helm values
      - ``extraEgress`` or ``allowedCidrs``
+
+For a self-hosted Robusta platform installed in the ``robusta-platform`` namespace of the same cluster:
+
+.. code-block:: yaml
+
+    runner:
+      networkPolicy:
+        enabled: true
+        strict: true
+        extraEgress:
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: robusta-platform
 
 .. note::
    Alerts are sent to the runner Service on port 80, which forwards to pod port 5000. NetworkPolicies match the pod port, so always use 5000 in ``extraIngress``.
