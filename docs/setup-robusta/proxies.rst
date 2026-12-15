@@ -233,6 +233,9 @@ Connections to review before enabling the strict level:
      - Bundled Alertmanager, kubewatch, the KRR CronJob and Prometheus scraping the runner
      - Allowed, same namespace
    * - Inbound
+     - ``kubectl port-forward`` and ``robusta playbooks trigger``
+     - Allowed by most network plugins, as the connection comes from the node
+   * - Inbound
      - Alertmanager or Prometheus in another namespace
      - ``extraIngress`` on port 5000 (example above)
    * - Inbound
@@ -245,13 +248,13 @@ Connections to review before enabling the strict level:
      - Bundled Prometheus, Alertmanager, Grafana and HolmesGPT
      - Allowed, same namespace
    * - Outbound
-     - Prometheus, Alertmanager, Grafana or HolmesGPT in another namespace
+     - Prometheus (9090), Alertmanager (9093), VictoriaMetrics (8429), the Google Managed Prometheus frontend (9090), Grafana or HolmesGPT in another namespace
      - ``extraEgress`` (example above)
    * - Outbound
      - Cloud metadata endpoint for managed identity (``169.254.169.254``, port 80), e.g. Azure Managed Prometheus
      - ``allowedCidrs``
    * - Outbound
-     - Kubernetes API on another port, Kafka sink (9092), mail sink (587/465), git over SSH (22), plain HTTP webhooks (80)
+     - Prometheus or Alertmanager outside the cluster on a port other than 443 (e.g. 9090, 9093), Kubernetes API on another port, Kafka sink (9092), mail sink (587/465), git over SSH (22), plain HTTP webhooks (80)
      - ``extraEgress`` or ``allowedCidrs``
 
 .. note::
