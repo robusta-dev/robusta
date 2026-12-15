@@ -1,7 +1,7 @@
 Runner API Authentication
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-All endpoints of the robusta-runner HTTP API (except ``/healthz`` and ``/metrics``) require authentication with an API key.
+All endpoints of the robusta-runner HTTP API (except ``/healthz`` and ``/metrics``) require authentication with an API key. For one release, ``/api/alerts`` also :ref:`accepts requests without it <Sending Alerts From Your Own AlertManager>`.
 
 The Helm chart sets it by default, the same way the Grafana and Bitnami PostgreSQL and RabbitMQ charts create their admin password. On first install it creates the Secret ``robusta-runner-api-auth`` with a random key, and on upgrades it reads that Secret back with Helm ``lookup`` and keeps the key.
 
@@ -49,7 +49,7 @@ If authentication is enabled and the credentials are missing or incorrect, the A
 
     {"detail": "Invalid or missing API key"}
 
-with HTTP status ``401 Unauthorized``.
+with HTTP status ``401 Unauthorized``, except on ``/api/alerts`` during that release.
 
 Sending Alerts From Your Own AlertManager
 -------------------------------------------

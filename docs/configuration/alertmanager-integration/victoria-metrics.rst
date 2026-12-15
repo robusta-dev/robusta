@@ -16,21 +16,21 @@ Add the following to your Victoria Metrics Alertmanager configuration (e.g., Hel
 
     receivers:
       - name: 'robusta'
-      webhook_configs:
+        webhook_configs:
           - url: 'http://<ROBUSTA-HELM-RELEASE-NAME>-runner.<NAMESPACE>.svc.cluster.local/api/alerts'
-          send_resolved: true # (3)
-          http_config:
-            authorization:
-              credentials: '<runner-api-key>' # (4)
+            send_resolved: true # (3)
+            http_config:
+              authorization:
+                credentials: '<runner-api-key>' # (4)
 
     route: # (1)
       routes:
-      - receiver: 'robusta'
+        - receiver: 'robusta'
           group_by: [ '...' ]
           group_wait: 1s
           group_interval: 1s
           matchers:
-          - severity =~ ".*"
+            - severity =~ ".*"
           repeat_interval: 4h
           continue: true # (2)
 
