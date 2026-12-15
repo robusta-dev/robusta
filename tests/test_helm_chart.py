@@ -516,3 +516,40 @@ def test_openshift_scc_rendering():
     docs = render_full_chart(["--set", f"openshift.enabled=true,openshift.createScc=true,{retired_values}"])
     assert [doc["metadata"]["name"] for doc in docs if doc["kind"] == "SecurityContextConstraints"] == ["robusta-scc"]
     assert "privileged" not in yaml.safe_dump(get_doc(docs, "ClusterRole", "runner-cluster-role"))
+
+
+NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml", "--set", "runner.networkPolicy.enabled=true"]
+
+
+def test_network_policy_disabled_by_default():
+    assert get_doc(render_full_chart(), "NetworkPolicy") is None
+
+
+def test_basic_network_policy_restricts_only_ingress_port():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
+    assert policy["spec"]["policyTypes"] == ["Ingress"]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}]}]
+
+
+def test_strict_network_policy_restricts_egress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"]), "NetworkPolicy")
+    egress_ports = {rule["port"] for rule in policy["spec"]["egress"][1]["ports"]}
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["spec"]["ingress"][0]["from"] == [{"podSelector": {}}]
+    assert egress_ports == {53, 5353, 443, 6443}
+
+
+def test_strict_network_policy_allows_cidrs_both_ways():
+    cidr_args = ["--set", "runner.networkPolicy.strict=true", "--set", "runner.networkPolicy.allowedCidrs[0]=10.0.0.5/32"]
+    spec = get_doc(render_chart(NETWORK_POLICY_ARGS + cidr_args), "NetworkPolicy")["spec"]
+    cidr_peer = {"ipBlock": {"cidr": "10.0.0.5/32"}}
+    assert cidr_peer in spec["ingress"][0]["from"]
+    assert cidr_peer in spec["egress"][0]["to"]
+
+
+def test_strict_network_policy_allows_bundled_charts_in_other_namespaces():
+    override_args = ["--set", "runner.networkPolicy.strict=true", "--set", "kube-prometheus-stack.namespaceOverride=monitoring"]
+    spec = get_doc(render_chart(NETWORK_POLICY_ARGS + override_args), "NetworkPolicy")["spec"]
+    bundled_peers = [{"podSelector": {}}, {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "monitoring"}}}]
+    assert spec["ingress"][0]["from"] == bundled_peers
+    assert spec["egress"][0]["to"] == bundled_peers
