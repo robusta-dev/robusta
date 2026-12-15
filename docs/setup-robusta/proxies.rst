@@ -236,7 +236,10 @@ Connections to review before enabling the strict level:
      - ``kubectl port-forward`` and ``robusta playbooks trigger``
      - Allowed by most network plugins, as the connection comes from the node
    * - Inbound
-     - Alertmanager or Prometheus in another namespace
+     - Alertmanager, Prometheus or Grafana in another namespace, set in ``globalConfig`` with its ``.svc`` address
+     - Allowed, the namespace is read from ``prometheus_url``, ``alertmanager_url`` and ``grafana_url``
+   * - Inbound
+     - Alertmanager in another namespace that is not set in ``globalConfig`` (found by discovery)
      - ``extraIngress`` on port 5000 (example above)
    * - Inbound
      - Alertmanager or webhook senders outside the cluster
@@ -248,13 +251,22 @@ Connections to review before enabling the strict level:
      - Bundled Prometheus, Alertmanager, Grafana and HolmesGPT
      - Allowed, same namespace
    * - Outbound
-     - Prometheus (9090), Alertmanager (9093), VictoriaMetrics (8429), the Google Managed Prometheus frontend (9090), Grafana or HolmesGPT in another namespace
-     - ``extraEgress`` (example above)
+     - Prometheus, Alertmanager, Grafana or a Kafka sink in another namespace, set in the Helm values with its ``.svc`` address
+     - Allowed, to that namespace on any port
+   * - Outbound
+     - Prometheus, Alertmanager, Grafana or a Kafka sink outside the cluster, set in the Helm values
+     - Allowed, on the port in the URL
+   * - Outbound
+     - Mail sink, playbook repositories over SSH
+     - Allowed, ports 25, 465 and 587 with a mail sink, and the SSH port of each repository
+   * - Outbound
+     - Prometheus, Alertmanager, VictoriaMetrics or HolmesGPT in another namespace found by discovery, without a URL in the Helm values
+     - ``extraEgress`` (example above), or set the URL in ``globalConfig``
    * - Outbound
      - Cloud metadata endpoint for managed identity (``169.254.169.254``, port 80), e.g. Azure Managed Prometheus
      - ``allowedCidrs``
    * - Outbound
-     - Prometheus or Alertmanager outside the cluster on a port other than 443 (e.g. 9090, 9093), Kubernetes API on another port, Kafka sink (9092), mail sink (587/465), git over SSH (22), plain HTTP webhooks (80)
+     - Kubernetes API on another port, webhook or other sinks on a port other than 443, addresses set through environment variables or Secrets instead of the Helm values
      - ``extraEgress`` or ``allowedCidrs``
 
 .. note::
