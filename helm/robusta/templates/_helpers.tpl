@@ -45,6 +45,22 @@ dnsPolicy: ClusterFirst
 {{- end -}}
 {{- end -}}
 
+{{- define "robusta.apiAuthEnv" -}}
+{{- $apiAuth := .Values.runner.apiAuth | default dict }}
+{{- if dig "enabled" true $apiAuth }}
+- name: RUNNER_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $apiAuth.existingSecret | default "robusta-runner-api-auth" }}
+      key: apiKey
+- name: RUNNER_API_AUTH_CHECKSUM  # rolls the pods when apiAuth changes
+  value: {{ toYaml $apiAuth | sha256sum }}
+{{- else }}
+- name: RUNNER_API_AUTH_ENABLED
+  value: "false"
+{{- end }}
+{{- end }}
+
 {{- define "robusta.krrCronJobEnabled" -}}
 {{- $hasRobustaSink := false }}
 {{- range .Values.sinksConfig }}

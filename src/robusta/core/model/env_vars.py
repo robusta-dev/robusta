@@ -98,6 +98,8 @@ SERVICE_CACHE_MAX_SIZE = int(os.environ.get("SERVICE_CACHE_MAX_SIZE", 1000))
 
 PORT = int(os.environ.get("PORT", 5000))  # PORT
 RUNNER_BIND_ADDR = os.environ.get("RUNNER_BIND_ADDR", "0.0.0.0")  # Listen address for runner
+RUNNER_API_AUTH_ENABLED = load_bool("RUNNER_API_AUTH_ENABLED", True)
+RUNNER_API_KEY = os.environ.get("RUNNER_API_KEY", "").strip()
 
 # additional certificate to verify, base64 encoded.
 ADDITIONAL_CERTIFICATE: str = os.environ.get("CERTIFICATE", "")
