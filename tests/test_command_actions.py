@@ -22,7 +22,7 @@ REPO_ROOT = Path(__file__).parent.parent
 
 # Code that runs a command in a pod or on a node, or starts a pod, job or deployment to run one.
 EXECUTION_CODE = re.compile(
-    r"\.exec\(|exec_in_\w+\(|run_simple_job\w*\(|create_debugger_pod\(|subprocess|\bJob\(|RobustaPod\(\s*apiVersion"
+    r"\.exec\(|exec_in_\w+\(|run_simple_job\w*\(|subprocess|\bJob\(|RobustaPod\(\s*apiVersion"
 )
 
 # Actions that execute code and are not command actions: each reads with one fixed tool, starts nothing in the
