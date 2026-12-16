@@ -58,7 +58,8 @@ Sending Alerts to Several Channels
 -------------------------------------------------------------------
 
 Each MS Teams sink posts to one channel, the one its ``webhook_url`` belongs to. To send alerts to different
-channels, define one sink per channel and give each a ``scope``, as described in :ref:`sink-scope-matching`:
+channels, define one sink per channel and give each a ``scope``, as described in :ref:`sink-scope-matching`.
+Below, alerts from the ``payments`` namespace go to one channel and all other alerts go to another:
 
 .. code-block:: yaml
 
@@ -72,6 +73,9 @@ channels, define one sink per channel and give each a ``scope``, as described in
     - ms_teams_sink:
         name: main_ms_teams_sink
         webhook_url: teams-incoming-webhook
+        scope:
+          exclude:
+            - namespace: [payments]
 
 Redirect to Platform
 -------------------------------------------------------------------
