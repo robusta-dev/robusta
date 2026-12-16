@@ -101,10 +101,7 @@ class JiraClient:
                 f"Response to {url} received an error code: {response.status_code} "
                 f"reason: {response.reason} text: {response.text} data: {response.json()}"
             )
-            logging.info(
-                f"request: url: {response.request.url} "
-                f"headers: {response.request.headers} body: {response.request.body}"
-            )
+            logging.info(f"request: {response.request.method} {response.request.url} body: {response.request.body}")
             return None
 
     def _get_transition_id(self, issue_id, status_name):
