@@ -66,7 +66,7 @@ Routing for many namespaces
 -----------------------------------
 Using the above method, you can create one sink for each namespace.
 
-If you have a large number of namespaces, there is an alternative method you can consider: you can define a single sink and set the channel dynamically according to alert metadata. See instructions for :ref:`Slack <Dynamic Alert Routing>` or :ref:`MS Teams <Dynamically Route MS Teams Alerts>`.
+If you have a large number of namespaces, there is an alternative method you can consider: you can define a single sink and set the channel dynamically according to alert metadata. See instructions for :ref:`Slack <Dynamic Alert Routing>`.
 
 Fallback for alerts without a namespace
 --------------------------------------------------
