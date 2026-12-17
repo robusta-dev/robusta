@@ -31,7 +31,8 @@ supabase = "2.28.1"
 tabulate = { version = "^0.8.10" }
 slack-sdk = { version = "^3.23.0" }
 Flask = { version = "^3.1.3", optional = true }
-werkzeug = { version = ">=3.1.6", optional = true }
+# Bump to fix CVE-2026-102598 (Medium)
+werkzeug = { version = ">=3.1.9", optional = true }
 jinja2 = { version = ">=3.1.5", optional = true }
 grafana-api = { version = "^1.0.3", optional = true }
 watchdog =  { version = "^2.1.0", optional = true }
@@ -109,6 +110,8 @@ virtualenv = "^21.14.9"
 # CVE-2026-59199, CVE-2026-59200, CVE-2026-59204, CVE-2026-59205 (High) and the
 # CVE-2026-112390..112406, 112892..112902, 96637..96778 batch fixed in 13.0.0
 pillow = "^13.0.0"
+# Pin to fix CVE-2026-104874 (Medium) (transitive via yarl, a supabase dependency)
+multidict = ">=6.9.1"
 # click is pulled in transitively (flask, typer). Pin to fix CVE-2026-7246 (High):
 # command injection via unsanitized filename in click.edit()
 click = ">=8.3.3"
