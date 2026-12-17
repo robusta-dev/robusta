@@ -96,7 +96,7 @@ jobs:
       - name: Check out the runner release
         run: |
           mkdir -p "$RUNNER_TEMP/release-scripts"
-          cp helm/stamp_versions.sh helm/set_holmes_version.sh "$RUNNER_TEMP/release-scripts/"
+          cp helm/stamp_versions.sh helm/set_holmes_version.sh helm/upload_chart.sh helm/check_chart_files.sh scripts/check_package_files.py "$RUNNER_TEMP/release-scripts/"
           git checkout "refs/tags/$RUNNER_VERSION"
 
       - name: Bump the holmes dependency
@@ -141,7 +141,7 @@ jobs:
 
       - name: Upload helm chart
         run: |
-          cd helm && ./upload_chart.sh
+          cd helm && CHECK_PACKAGE_FILES="$RUNNER_TEMP/release-scripts/check_package_files.py" "$RUNNER_TEMP/release-scripts/upload_chart.sh"
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -153,6 +153,7 @@ jobs:
       - name: Push Helm chart to OCI registry
         run: |
           helm package helm/robusta
+          CHECK_PACKAGE_FILES="$RUNNER_TEMP/release-scripts/check_package_files.py" "$RUNNER_TEMP/release-scripts/check_chart_files.sh" "robusta-$CHART_VERSION.tgz"
           helm push "robusta-$CHART_VERSION.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
 
   # So the next runner release ships this Holmes too.
