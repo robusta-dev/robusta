@@ -15,8 +15,8 @@ from playbooks.robusta_playbooks import (
 )
 from robusta.core.model import env_vars
 from robusta.core.playbooks.actions_registry import Action
-from robusta.core.playbooks.rbac_flags import RBAC_FLAGS_DOCS_URL, require_rbac_flag
-from robusta.integrations.kubernetes.custom_models import RobustaJob, RobustaPod
+from robusta.core.playbooks.rbac_flags import RBAC_FLAGS_DOCS_URL, reject_creation, require_rbac_flag
+from robusta.integrations.kubernetes.custom_models import RobustaJob
 from robusta.runner import config_loader
 from robusta.runner.config_loader import ConfigLoader
 from robusta.utils.error_codes import ActionException
@@ -49,7 +49,7 @@ def test_drain_needs_pod_evict_flag(monkeypatch):
 
 def test_pod_creation_not_supported():
     with pytest.raises(ActionException, match="create pods"):
-        RobustaPod.create_debugger_pod("pod", "node")
+        reject_creation("pods")
 
 
 def test_cordon_with_flag_disabled(monkeypatch):
