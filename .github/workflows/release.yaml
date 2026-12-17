@@ -117,7 +117,9 @@ jobs:
           curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
           poetry config virtualenvs.create false
           poetry install --extras "all"
-          poetry publish --build -u __token__ -p ${{ secrets.PYPI_PROJECT_TOKEN }}
+          poetry build
+          python3 scripts/check_package_files.py --strip src/ dist/*
+          poetry publish -u __token__ -p ${{ secrets.PYPI_PROJECT_TOKEN }}
 
       - name: Save artifact with helm chart
         uses: actions/upload-artifact@v4
@@ -149,4 +151,5 @@ jobs:
       - name: Push Helm chart to OCI registry
         run: |
           helm package helm/robusta
+          helm/check_chart_files.sh "robusta-$CHART_VERSION.tgz"
           helm push "robusta-$CHART_VERSION.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
