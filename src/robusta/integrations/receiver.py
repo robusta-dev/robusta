@@ -170,7 +170,6 @@ class ActionRequestReceiver:
                 ctx = sentry_sdk.start_transaction(op="manual_action", name=action.body.action_name)
                 ctx.set_tag("account_id", action.body.account_id)
                 ctx.set_tag("cluster_name", action.body.cluster_name)
-                ctx.set_tag("action_params", action.body.action_params)
                 ctx.set_tag("origin", action.body.origin)
             else:
                 ctx = nullcontext()
