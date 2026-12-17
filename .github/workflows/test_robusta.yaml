@@ -16,8 +16,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
-      - run: python -m pip install --require-hashes -r .github/pre-commit-requirements.txt
-      - run: pre-commit run --show-diff-on-failure --color=always --all-files
+      # Quoted because of the colon followed by a space in the command
+      - run: 'python -m pip install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt'
+      - run: poetry check --lock
 
   # The release packages the committed helm/robusta/charts/ as-is, so a
   # dependency bumped in Chart.yaml ships only if Chart.lock and the vendored
