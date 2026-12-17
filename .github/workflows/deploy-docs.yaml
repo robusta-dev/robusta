@@ -35,22 +35,22 @@ jobs:
       PROJECT_ID: ${{ secrets.GKE_PROD_PROJECT }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-    - uses: google-github-actions/auth@v3
+    - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
       if: needs.has-secrets.outputs.docs
       with:
         project_id: ${{ secrets.GKE_PROD_PROJECT }}
         workload_identity_provider: 'projects/429189597230/locations/global/workloadIdentityPools/github/providers/robusta-repos' # prod
 
     - name: Set up gcloud CLI
-      uses: google-github-actions/setup-gcloud@v3
+      uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       if: needs.has-secrets.outputs.docs
       with:
         project_id: ${{ secrets.GKE_PROD_PROJECT }}
 
     - name: Set up Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
       with:
         python-version: 3.11
 
@@ -81,7 +81,7 @@ jobs:
       run: gsutil rsync -R ./docs/_build/html "gs://robusta-docs/${GITHUB_REF##*/}/"
 
     - name: Upload docs artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: docs
         path: docs/_build/html

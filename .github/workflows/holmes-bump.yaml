@@ -49,11 +49,11 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
 
-      - uses: azure/setup-helm@v4.3.1
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.16.4
 
@@ -107,7 +107,7 @@ jobs:
           "$RUNNER_TEMP/release-scripts/stamp_versions.sh" "$CHART_VERSION" "$RUNNER_VERSION"
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: 3.11
 
@@ -129,13 +129,13 @@ jobs:
           test -f "helm/robusta/charts/holmes-$HOLMES_VERSION.tgz" || { echo "::error::holmes $HOLMES_VERSION is not vendored"; exit 1; }
           grep -qx "version: $CHART_VERSION" helm/robusta/Chart.yaml
 
-      - uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           project_id: ${{ secrets.GKE_PROD_PROJECT }}
           workload_identity_provider: 'projects/429189597230/locations/global/workloadIdentityPools/github/providers/robusta-repos' # prod
 
       - name: Set up gcloud CLI
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
           project_id: ${{ secrets.GKE_PROD_PROJECT }}
 
@@ -144,7 +144,7 @@ jobs:
           cd helm && CHECK_PACKAGE_FILES="$RUNNER_TEMP/release-scripts/check_package_files.py" "$RUNNER_TEMP/release-scripts/upload_chart.sh"
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -166,18 +166,18 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: master
           # PRs opened with GITHUB_TOKEN don't trigger CI; a PAT or app token in this secret does.
           token: ${{ secrets.HOLMES_BUMP_PR_TOKEN || secrets.GITHUB_TOKEN }}
 
-      - uses: azure/setup-helm@v4.3.1
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.16.4
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: 3.11
 
