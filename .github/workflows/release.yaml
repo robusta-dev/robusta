@@ -57,9 +57,14 @@ jobs:
       - name: Configure Docker Registry
         run: gcloud auth configure-docker us-central1-docker.pkg.dev
 
-
-      - run: |-
-          curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
+      # keep in sync with test_robusta.yaml
+      - name: Install skaffold
+        env:
+          SKAFFOLD_VERSION: v2.25.0
+          SKAFFOLD_SHA256: 42b9e2e3246c19b78fcc53dd60cc7ded1da8704293886b909a2a02b9bef34d20
+        run: |-
+          curl -fLo skaffold "https://storage.googleapis.com/skaffold/releases/$SKAFFOLD_VERSION/skaffold-linux-amd64"
+          echo "$SKAFFOLD_SHA256  skaffold" | sha256sum -c -
           chmod a+x skaffold
 
       - name: Update package version
@@ -107,19 +112,25 @@ jobs:
         with:
           python-version: 3.11
 
-      - name: Install dependencies
+      - name: Install Poetry
         run: |
-          python -m pip install --upgrade pip
-          pip install twine
+          python -m venv "$RUNNER_TEMP/poetry"
+          "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
+          mkdir "$RUNNER_TEMP/poetry-bin"
+          ln -s "$RUNNER_TEMP/poetry/bin/poetry" "$RUNNER_TEMP/poetry-bin/poetry"
+          echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
 
       - name: Prepare pypi dist
         run: |
-          curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
           poetry config virtualenvs.create false
           poetry install --extras "all"
           poetry build
           python3 scripts/check_package_files.py --strip src/ dist/*
-          poetry publish -u __token__ -p ${{ secrets.PYPI_PROJECT_TOKEN }}
+
+      - name: Publish pypi dist
+        env:
+          POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_PROJECT_TOKEN }}
+        run: poetry publish
 
       - name: Save artifact with helm chart
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
