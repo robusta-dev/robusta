@@ -698,6 +698,12 @@ runner:
   certificate: "" # base64 encoded
   createServiceAccount: true
   customServiceAccount: "" # to override the runner service account
+  # API key on all runner endpoints but /healthz and /metrics, generated once into robusta-runner-api-auth.
+  # /api/alerts accepts requests without it for one release, and logs each one.
+  apiAuth:
+    enabled: true
+    apiKey: ""  # generated when empty
+    existingSecret: ""  # your own Secret with the key "apiKey", see docs for the bundled AlertManager
   resources:
     requests:
       cpu: 250m
@@ -822,7 +828,12 @@ kube-prometheus-stack:
           webhook_configs:
             - url: 'http://{{ .Release.Name }}-runner.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}/api/alerts'
               send_resolved: true
+              http_config:
+                authorization:
+                  credentials_file: /etc/alertmanager/secrets/robusta-runner-api-auth/apiKey
     alertmanagerSpec:
+      secrets:
+        - robusta-runner-api-auth
       resources:
         requests:
           cpu: 50m

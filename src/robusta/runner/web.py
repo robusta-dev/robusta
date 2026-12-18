@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 import threading
 from datetime import datetime
@@ -12,7 +13,7 @@ from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from robusta.clients.robusta_client import fetch_runner_info
 from robusta.core.model.env_vars import NUM_EVENT_THREADS, PORT, TRACE_INCOMING_ALERTS, TRACE_INCOMING_REQUESTS, \
     PROCESSED_ALERTS_CACHE_TTL, PROCESSED_ALERTS_CACHE_MAX_SIZE, RUNNER_VERSION, RUNNER_BIND_ADDR, ENABLE_TELEMETRY, \
-    INSTALLATION_NAMESPACE, KRR_CRONJOB_ENABLED, RELEASE_NAME
+    INSTALLATION_NAMESPACE, KRR_CRONJOB_ENABLED, RELEASE_NAME, RUNNER_API_AUTH_ENABLED, RUNNER_API_KEY
 from robusta.core.playbooks.playbooks_event_handler import PlaybooksEventHandler
 from robusta.core.reporting.consts import ScanState, ScanType
 from robusta.integrations.kubernetes.base_triggers import IncomingK8sEventPayload, K8sTriggerEvent
@@ -27,6 +28,37 @@ app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
 
 # the only action the trigger endpoint runs
 SCAN_RESULT_ACTION = "process_scan"
+
+AUTH_EXEMPT_PATHS = {"/healthz"}
+# accepted without the API key for one release
+AUTH_TRANSITION_PATHS = {"/api/alerts"}
+API_AUTH_DOCS_URL = "https://docs.robusta.dev/master/setup-robusta/runner-api-authentication.html"
+
+
+def extract_api_key() -> str:
+    key = request.headers.get("X-API-Key", "")
+    if key:
+        return key
+    auth = request.headers.get("Authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+@app.before_request
+def api_key_auth():
+    if not RUNNER_API_AUTH_ENABLED or request.path in AUTH_EXEMPT_PATHS:
+        return None
+    if RUNNER_API_KEY and hmac.compare_digest(extract_api_key().encode(), RUNNER_API_KEY.encode()):
+        return None
+    if request.path in AUTH_TRANSITION_PATHS:
+        logging.warning(
+            f"Request without the API key: {request.method} {request.path} from {request.remote_addr}. "
+            f"A future release will answer 401, see {API_AUTH_DOCS_URL}"
+        )
+        return None
+    logging.warning(f"Unauthorized request: {request.method} {request.path}")
+    return jsonify(detail="Invalid or missing API key"), 401
 
 
 class Web:

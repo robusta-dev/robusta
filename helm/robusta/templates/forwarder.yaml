@@ -54,6 +54,7 @@ spec:
         env:
           - name: KW_CONFIG
             value: /config
+          {{- include "robusta.apiAuthEnv" . | nindent 10 }}
           - name: ENABLE_PPROF
             value: {{ .Values.kubewatch.pprof | quote }}
           {{- if .Values.kubewatch.additional_env_vars }}
