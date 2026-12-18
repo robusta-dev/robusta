@@ -54,13 +54,20 @@ jobs:
       with:
         python-version: 3.11
 
+    - name: Install Poetry
+      run: |
+        python -m venv "$RUNNER_TEMP/poetry"
+        "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
+        mkdir "$RUNNER_TEMP/poetry-bin"
+        ln -s "$RUNNER_TEMP/poetry/bin/poetry" "$RUNNER_TEMP/poetry-bin/poetry"
+        echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
+
     - name: Install dependencies
       run: |
         sudo apt-get install graphviz pandoc
-        curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
         poetry config virtualenvs.create false
         poetry install --extras=all
-        pip install "setuptools<82"
+        pip install --require-hashes --only-binary :all: -r .github/docs-requirements.txt
 
     # see https://stackoverflow.com/a/58034787/495995 for an explanation on ${GITHUB_REF##*/}
     - name: Update docs version

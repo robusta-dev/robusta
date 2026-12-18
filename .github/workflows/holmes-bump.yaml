@@ -96,7 +96,7 @@ jobs:
       - name: Check out the runner release
         run: |
           mkdir -p "$RUNNER_TEMP/release-scripts"
-          cp helm/stamp_versions.sh helm/set_holmes_version.sh helm/upload_chart.sh helm/check_chart_files.sh scripts/check_package_files.py "$RUNNER_TEMP/release-scripts/"
+          cp helm/stamp_versions.sh helm/set_holmes_version.sh helm/upload_chart.sh helm/check_chart_files.sh scripts/check_package_files.py .github/helm-tests-requirements.txt "$RUNNER_TEMP/release-scripts/"
           git checkout "refs/tags/$RUNNER_VERSION"
 
       - name: Bump the holmes dependency
@@ -117,7 +117,7 @@ jobs:
           shopt -s nullglob
           tests=(tests/test_helm*.py)
           if (( ${#tests[@]} == 0 )); then echo "no helm template tests at $RUNNER_VERSION"; exit 0; fi
-          pip install pytest pyyaml
+          pip install --require-hashes --only-binary :all: -r "$RUNNER_TEMP/release-scripts/helm-tests-requirements.txt"
           pytest "${tests[@]}" --noconftest -p no:cacheprovider -v
 
       - name: Check the packaged versions
@@ -193,7 +193,7 @@ jobs:
             echo "master already ships holmes $HOLMES_VERSION"; exit 0
           fi
           helm dependency update helm/robusta
-          pip install pytest pyyaml
+          pip install --require-hashes --only-binary :all: -r .github/helm-tests-requirements.txt
           pytest tests/test_helm*.py --noconftest -p no:cacheprovider
 
           branch="holmes-bump/$HOLMES_VERSION"
