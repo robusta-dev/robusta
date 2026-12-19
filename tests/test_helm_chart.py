@@ -516,3 +516,88 @@ def test_openshift_scc_rendering():
     docs = render_full_chart(["--set", f"openshift.enabled=true,openshift.createScc=true,{retired_values}"])
     assert [doc["metadata"]["name"] for doc in docs if doc["kind"] == "SecurityContextConstraints"] == ["robusta-scc"]
     assert "privileged" not in yaml.safe_dump(get_doc(docs, "ClusterRole", "runner-cluster-role"))
+
+
+ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
+NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml", "--set", "runner.networkPolicy.enabled=true"]
+
+
+def test_network_policy_disabled_by_default():
+    assert get_doc(render_full_chart(), "NetworkPolicy") is None
+
+
+def test_basic_network_policy_restricts_only_ingress_port():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
+    assert policy["spec"]["policyTypes"] == ["Ingress"]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}]}]
+
+
+def test_strict_network_policy_restricts_egress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"]), "NetworkPolicy")
+    egress_ports = {rule["port"] for rule in policy["spec"]["egress"][1]["ports"]}
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["spec"]["ingress"][0]["from"] == [{"podSelector": {}}]
+    assert egress_ports == {53, 5353, 443, 6443}
+
+
+def strict_network_policy(extra_args: List[str]) -> dict:
+    return get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"] + extra_args), "NetworkPolicy")["spec"]
+
+
+def namespace_peer(namespace: str) -> dict:
+    return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}}}
+
+
+@pytest.mark.parametrize(
+    "values,peer",
+    [
+        ("runner.networkPolicy.allowedCidrs[0]=10.0.0.5/32", {"ipBlock": {"cidr": "10.0.0.5/32"}}),
+        ("kube-prometheus-stack.namespaceOverride=monitoring", namespace_peer("monitoring")),
+        ("kube-prometheus-stack.alertmanager.namespaceOverride=alerting", namespace_peer("alerting")),
+        ("kube-prometheus-stack.grafana.namespaceOverride=dashboards", namespace_peer("dashboards")),
+        ("globalConfig.prometheus_url=http://prometheus.monitoring.svc.cluster.local:9090", namespace_peer("monitoring")),
+        ("globalConfig.alertmanager_url=http://alertmanager.alerting.svc:9093", namespace_peer("alerting")),
+        ("globalConfig.grafana_url=http://grafana.dashboards.svc", namespace_peer("dashboards")),
+        ("sinksConfig[1].kafka_sink.kafka_url=broker.kafka.svc:9092", namespace_peer("kafka")),
+        ("runner.additional_env_vars[0].value=http://kong.platform.svc.cluster.local/api", namespace_peer("platform")),
+    ],
+)
+def test_strict_network_policy_peers_allowed_both_ways(values, peer):
+    spec = strict_network_policy(["--set", values])
+    assert peer in spec["ingress"][0]["from"]
+    assert peer in spec["egress"][0]["to"]
+    assert {rule["port"] for rule in spec["egress"][1]["ports"]} == {53, 5353, 443, 6443}
+
+
+@pytest.mark.parametrize(
+    "values,ports",
+    [
+        ("globalConfig.prometheus_url=https://prometheus.example.com:9090", {9090}),
+        ("globalConfig.prometheus_url=http://prometheus.example.com", {80}),
+        ("globalConfig.prometheus_url=https://prometheus.example.com", set()),
+        ("globalConfig.alertmanager_url=https://alertmanager.example.com:9093", {9093}),
+        ("globalConfig.grafana_url=http://grafana.example.com:3000", {3000}),
+        ("playbookRepos.chaos.url=git@github.com:example/playbooks.git", {22}),
+        ("playbookRepos.chaos.url=ssh://git@git.example.com:2222/playbooks.git", {2222}),
+        ("playbookRepos.chaos.url=https://github.com/example/playbooks.git", set()),
+        ("sinksConfig[1].kafka_sink.kafka_url=broker.example.com:9092", {9092}),
+        ("runner.additional_env_vars[0].value=http://platform.example.com/api", {80}),
+        ("runner.additional_env_vars[0].value=ws://platform.example.com:8080/relay", {8080}),
+        ("runner.additional_env_vars[0].value=wss://relay.example.com", set()),
+        ("runner.additional_env_vars[0].value=http://203.0.113.10/api", {80}),
+        ("runner.additional_env_vars[0].value=true", set()),
+        (f"sinksConfig[1].robusta_sink.token={ON_PREM_TOKEN}", {8000}),
+        ("sinksConfig[1].mail_sink.mailto=mailtos://user:password@smtp.example.com", {25, 465, 587}),
+        ("sinksConfig[1].kafka_sink.kafka_url=\\{\\{ env.KAFKA_URL \\}\\}", set()),
+    ],
+)
+def test_strict_network_policy_egress_ports_follow_configuration(values, ports):
+    egress_ports = {rule["port"] for rule in strict_network_policy(["--set-string", values])["egress"][1]["ports"]}
+    assert egress_ports == {53, 5353, 443, 6443} | ports
+
+
+def test_strict_network_policy_keeps_extra_rules():
+    extra_rule = "ports[0].port=8428"
+    extra_args = ["--set", f"runner.networkPolicy.extraIngress[0].{extra_rule},runner.networkPolicy.extraEgress[0].{extra_rule}"]
+    spec = strict_network_policy(extra_args)
+    assert spec["ingress"][-1] == spec["egress"][-1] == {"ports": [{"port": 8428}]}

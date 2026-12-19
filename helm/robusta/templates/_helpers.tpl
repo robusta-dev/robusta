@@ -248,3 +248,48 @@ https://18ac614b2d7fbbb3c7a7789b946506e1@o4510692373299200.ingest.de.sentry.io/4
 {{- else -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Where each integration configured in the values lives, one per line: namespace=NAME for in-cluster services, port=NUMBER for the rest.
+*/}}
+{{- define "robusta.runnerConfiguredEndpoints" -}}
+{{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url .Values.globalConfig.grafana_url -}}
+{{- range .Values.playbookRepos }}{{- $urls = append $urls .url }}{{- end -}}
+{{- range .Values.sinksConfig }}
+{{- $urls = append $urls (dig "kafka_sink" "kafka_url" "" .) }}
+{{- $urls = append $urls (dig "robusta_sink" "token" "" . | b64dec | fromJson | dig "store_url" "") }}
+{{- end -}}
+{{- range .Values.runner.additional_env_vars }}
+{{- if regexMatch "^(https?|wss?)://" (toString .value) }}{{- $urls = append $urls .value }}{{- end }}
+{{- end -}}
+{{- range compact $urls }}
+{{- $defaultPort := ternary "22" (ternary "80" "443" (regexMatch "^(http|ws)://" .)) (regexMatch "^(git@|ssh://)" .) -}}
+{{- $address := regexReplaceAll "^([a-z+]+://)?([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
+{{- if regexMatch "^[^.]+\\.[^.]+\\.svc([.:]|$)" $address }}
+{{- printf "namespace=%s\n" (index (splitList "." $address) 1) }}
+{{- else if $address }}
+{{- printf "port=%s\n" (regexFind ":[0-9]+$" $address | trimPrefix ":" | default $defaultPort) }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Peers the strict runner NetworkPolicy allows: the release namespace, namespaces of bundled charts and configured in-cluster integrations, and allowedCidrs.
+*/}}
+{{- define "robusta.runnerNetworkPolicyPeers" -}}
+{{- $prometheusStack := index .Values "kube-prometheus-stack" -}}
+{{- $namespaces := list $prometheusStack.namespaceOverride (dig "alertmanager" "namespaceOverride" "" $prometheusStack) (dig "grafana" "namespaceOverride" "" $prometheusStack) -}}
+{{- range regexFindAll "namespace=[^\n]+" (include "robusta.runnerConfiguredEndpoints" .) -1 }}
+{{- $namespaces = append $namespaces (trimPrefix "namespace=" .) }}
+{{- end -}}
+- podSelector: {}
+{{- range $namespaces | compact | uniq }}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ . }}
+{{- end }}
+{{- range .Values.runner.networkPolicy.allowedCidrs }}
+- ipBlock:
+    cidr: {{ . }}
+{{- end }}
+{{- end -}}
