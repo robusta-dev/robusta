@@ -5,7 +5,7 @@ import os
 import threading
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 import requests
 from hikaru.model.rel_1_26 import DaemonSet, Deployment, Job, Node, Pod, ReplicaSet, StatefulSet
@@ -115,9 +115,8 @@ class RobustaSink(SinkBase, EventHandler):
         self.__nodes_cache: Dict[str, NodeInfo] = {}
         self.__namespaces_cache: Dict[str, NamespaceInfo] = {}
         self.__jobs_cache: Optional[Dict[str, JobInfo]] = {}
-        # Some clusters have no jobs. helps differentiate between no jobs, to not initialized
-        self.__jobs_cache_initialized: bool = False
-        self.__init_service_resolver()
+        # kinds whose stored rows were replaced since the last cache reset
+        self.__synced_kinds: Set[str] = set()
         self.__watchdog_thread = threading.Thread(target=self.__discovery_watchdog)
         self.__watchdog_thread.start()
 
@@ -148,17 +147,6 @@ class RobustaSink(SinkBase, EventHandler):
     def set_cluster_active(self, active: bool):
         self.dal.set_cluster_active(active)
 
-    def __init_service_resolver(self):
-        """
-        Init service resolver from the service stored in storage.
-        If it's a cluster with long discovery, it enables resolution for issues before the first discovery ended
-        """
-        try:
-            logging.info("Initializing TopServiceResolver")
-            RobustaSink.__save_resolver_resources(self.dal.get_active_services(), self.dal.get_active_jobs())
-        except Exception:
-            logging.error("Failed to initialize TopServiceResolver", exc_info=True)
-
     @staticmethod
     def __save_resolver_resources(services: List[ServiceInfo], jobs: List[JobInfo]):
         resources: List[TopLevelResource] = []
@@ -174,43 +162,20 @@ class RobustaSink(SinkBase, EventHandler):
         )
         TopServiceResolver.store_cached_resources(resources)
 
-    def __assert_services_cache_initialized(self):
-        if not self.__services_cache:
-            logging.info("Initializing services cache")
-            for service in self.dal.get_active_services():
-                self.__services_cache[service.get_service_key()] = service
-
-    def __assert_openshift_groups_cache_initialized(self):
-        if not self.__openshift_groups_cache:
-            logging.info("Initializing openshift groups cache")
-            for os_group in self.dal.get_active_openshift_groups():
-                self.__openshift_groups_cache[os_group.get_service_key()] = os_group
-
-    def __assert_node_cache_initialized(self):
-        if not self.__nodes_cache:
-            logging.info("Initializing nodes cache")
-            for node in self.dal.get_active_nodes():
-                self.__nodes_cache[node.name] = node
-
-    def __assert_jobs_cache_initialized(self):
-        if not self.__jobs_cache_initialized:
-            logging.info("Initializing jobs cache")
-            self.__jobs_cache_initialized = True
-            self.__jobs_cache: Dict[str, JobInfo] = {}
-            for job in self.dal.get_active_jobs():
-                self.__jobs_cache[job.get_service_key()] = job
-
-    def __assert_namespaces_cache_initialized(self):
-        if not self.__namespaces_cache:
-            logging.info("Initializing namespaces cache")
-            self.__namespaces_cache = {namespace.name: namespace for namespace in self.dal.get_active_namespaces()}
+    def __start_full_sync(self, kind: str, cache: dict) -> bool:
+        if kind in self.__synced_kinds:
+            return False
+        cache.clear()
+        self.__synced_kinds.add(kind)
+        return True
 
     def __reset_caches(self):
         self.__services_cache: Dict[str, ServiceInfo] = {}
         self.__nodes_cache: Dict[str, NodeInfo] = {}
         self.__jobs_cache: Dict[str, JobInfo] = {}
-        self.__jobs_cache_initialized = False
         self.__namespaces_cache: Dict[str, NamespaceInfo] = {}
+        self.__synced_kinds = set()
+        self.last_namespace_discovery = 0
         self.__pods_running_count = 0
 
     def stop(self):
@@ -269,6 +234,7 @@ class RobustaSink(SinkBase, EventHandler):
 
     def __publish_new_services(self, active_services: List[ServiceInfo]):
         with self.services_publish_lock:
+            full_sync = self.__start_full_sync("services", self.__services_cache)
             # convert to map
             curr_services = {}
             for service in active_services:
@@ -297,7 +263,7 @@ class RobustaSink(SinkBase, EventHandler):
 
             self.__discovery_metrics.on_services_updated(len(updated_services))
 
-            self.dal.persist_services(updated_services)
+            self.dal.persist_services(updated_services, full_sync)
 
     def __get_events_history(self):
         try:
@@ -380,7 +346,6 @@ class RobustaSink(SinkBase, EventHandler):
         # publish only the robusta services - used for platform health features, like getting logs on errors
         try:
             services = Discovery.discover_namespaced_robusta_services(CLUSTER_STATS_NAMESPACE)
-            self.__assert_services_cache_initialized()
             self.__publish_new_services(services)
             RobustaSink.__save_resolver_resources(
                 list(self.__services_cache.values()), list((self.__jobs_cache or {}).values())
@@ -393,16 +358,12 @@ class RobustaSink(SinkBase, EventHandler):
         try:
             results: DiscoveryResults = Discovery.discover_resources()
 
-            self.__assert_services_cache_initialized()
             self.__publish_new_services(results.services)
             if results.nodes:
-                self.__assert_node_cache_initialized()
                 self.__publish_new_nodes(results.nodes)
 
-            self.__assert_jobs_cache_initialized()
             self.__publish_new_jobs(results.jobs)
 
-            self.__assert_namespaces_cache_initialized()
             namespaces = results.namespaces
             if self.namespace_monitored_resources and (time.time() - self.last_namespace_discovery) >= self.namespace_discovery_seconds:
                 namespaces = self.__discover_custom_namespaced_resources(namespaces)
@@ -414,7 +375,6 @@ class RobustaSink(SinkBase, EventHandler):
             self.__pods_running_count = results.pods_running_count
 
             if results.openshift_groups:
-                self.__assert_openshift_groups_cache_initialized()
                 self.__publish_new_openshift_groups(results.openshift_groups)
 
             # save the cached services for the resolver.
@@ -436,6 +396,7 @@ class RobustaSink(SinkBase, EventHandler):
                 self.__errors.append("ERROR_DISCOVERY_OOM")
 
     def __publish_new_nodes(self, current_nodes: List[NodeInfo]):
+        full_sync = self.__start_full_sync("nodes", self.__nodes_cache)
         # convert to map
         curr_nodes = {}
         for node in current_nodes:
@@ -457,7 +418,7 @@ class RobustaSink(SinkBase, EventHandler):
 
         self.__discovery_metrics.on_nodes_updated(len(updated_nodes))
 
-        self.dal.publish_nodes(updated_nodes)
+        self.dal.publish_nodes(updated_nodes, full_sync)
 
     def __safe_delete_node(self, node_name):
         self.__nodes_cache.pop(node_name, None)
@@ -486,6 +447,7 @@ class RobustaSink(SinkBase, EventHandler):
             self.dal.remove_deleted_job(job_info)
 
     def __publish_new_jobs(self, active_jobs: List[JobInfo]):
+        full_sync = self.__start_full_sync("jobs", self.__jobs_cache)
         # convert to map
         curr_jobs = {}
         for job in active_jobs:
@@ -506,7 +468,7 @@ class RobustaSink(SinkBase, EventHandler):
                 self.__jobs_cache[job_key] = current_job
 
         self.__discovery_metrics.on_jobs_updated(len(updated_jobs))
-        self.dal.publish_jobs(updated_jobs)
+        self.dal.publish_jobs(updated_jobs, full_sync)
 
     def __update_cluster_status(self):
         self.last_send_time = time.time()
@@ -629,6 +591,7 @@ class RobustaSink(SinkBase, EventHandler):
             self.last_send_time = time.time()
 
     def __publish_new_namespaces(self, namespaces: List[NamespaceInfo]):
+        full_sync = self.__start_full_sync("namespaces", self.__namespaces_cache)
         # convert to map
         curr_namespaces = {namespace.name: namespace for namespace in namespaces}
 
@@ -647,9 +610,10 @@ class RobustaSink(SinkBase, EventHandler):
                 updated_namespaces.append(updated_namespace)
                 self.__namespaces_cache[namespace_name] = updated_namespace
 
-        self.dal.publish_namespaces(updated_namespaces)
+        self.dal.publish_namespaces(updated_namespaces, full_sync)
 
     def __publish_new_openshift_groups(self, os_groups: List[OpenshiftGroup]):
+        full_sync = self.__start_full_sync("openshift_groups", self.__openshift_groups_cache)
         # convert to map
         curr_os_groups = {}
         for os_group in os_groups:
@@ -676,7 +640,7 @@ class RobustaSink(SinkBase, EventHandler):
                 updated_os_groups.append(current_os_group)
                 self.__openshift_groups_cache[key] = current_os_group
 
-        self.dal.persist_openshift_groups(updated_os_groups)
+        self.dal.persist_openshift_groups(updated_os_groups, full_sync)
 
     def get_global_config(self) -> dict:
         return self.registry.get_global_config()
