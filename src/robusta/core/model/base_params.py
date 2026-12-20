@@ -126,6 +126,8 @@ CONFIG_ONLY_PARAMS = frozenset(
         "grafana_url",
         "grafana_api_key",
         "holmes_url",
+        # labels the runner adds to every Prometheus query
+        "prometheus_additional_labels",
     }
 )
 
