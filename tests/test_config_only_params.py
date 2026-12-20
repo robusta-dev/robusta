@@ -70,6 +70,7 @@ def test_generator_url_comes_from_configuration():
         "prometheus_auth",
         "prometheus_graphs_overrides",
         "prometheus_additional_labels",
+        "add_additional_labels",
         "alertmanager_url",
         "alertmanager_flavor",
         "alertmanager_auth",
@@ -109,5 +110,13 @@ def test_configured_prometheus_labels_reach_the_action():
     params = merge_global_params(
         {"prometheus_additional_labels": {"cluster": "configured"}},
         drop_config_only_params({"prometheus_additional_labels": {"cluster": "from-request"}, "promql_query": "up"}),
+    )
+    assert params == {"prometheus_additional_labels": {"cluster": "configured"}, "promql_query": "up"}
+
+
+def test_configured_label_switch_reaches_the_action():
+    params = merge_global_params(
+        {"prometheus_additional_labels": {"cluster": "configured"}},
+        drop_config_only_params({"add_additional_labels": False, "promql_query": "up"}),
     )
     assert params == {"prometheus_additional_labels": {"cluster": "configured"}, "promql_query": "up"}
