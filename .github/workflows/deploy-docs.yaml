@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# One run at a time per event and branch or tag, in the order they were started. A newer push to a
+# branch other than master replaces the run in progress; master and release runs finish.
+concurrency:
+  group: docs-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref != 'refs/heads/master' }}
+
 jobs:
   has-secrets:
     name: Check Secrets
@@ -77,12 +83,12 @@ jobs:
         include-hidden-files: true
         if-no-files-found: error
 
-  # Copies the built site to the docs bucket, from master and from releases.
+  # Copies the built site to the docs bucket: master, published releases and branch previews.
   upload:
     name: Upload docs
     runs-on: ubuntu-latest
     needs: [has-secrets, build]
-    if: github.ref == 'refs/heads/master' || github.event_name == 'release'
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/heads/')
     environment: docs
     permissions:
       contents: read
@@ -90,21 +96,38 @@ jobs:
     env:
       PROJECT_ID: ${{ secrets.GKE_PROD_PROJECT }}
     steps:
+    # master goes to master/, a release to the folder of its tag, any other branch to a folder
+    # named after the branch with every character outside A-Z a-z 0-9 . _ - replaced by "-".
     - name: Set the docs folder
       id: folder
       env:
         EVENT_NAME: ${{ github.event_name }}
         RELEASE_TAG: ${{ github.event.release.tag_name }}
+        REF: ${{ github.ref }}
       run: |
+        version_pattern='^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'
         if [ "$EVENT_NAME" = "release" ]; then
-          if [[ ! "$RELEASE_TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Release tag '$RELEASE_TAG' is not a version such as 1.2.3 or 1.2.3-alpha, so no docs folder was chosen."
+          if [[ ! "$RELEASE_TAG" =~ $version_pattern ]]; then
+            echo "::error::The release tag is not a version such as 1.2.3 or 1.2.3-alpha-1, so no docs folder was chosen."
             exit 1
           fi
-          echo "name=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          folder="$RELEASE_TAG"
+        elif [ "$REF" = "refs/heads/master" ]; then
+          folder="master"
         else
-          echo "name=master" >> "$GITHUB_OUTPUT"
+          branch="${REF#refs/heads/}"
+          folder="$(printf '%s' "$branch" | LC_ALL=C tr -c 'A-Za-z0-9._-' '-')"
+          if [ -z "$folder" ] || [[ "$folder" == .* ]] || [[ "$folder" == -* ]]; then
+            echo "::error::The branch name gives the docs folder '$folder', which is empty or starts with '.' or '-'. Rename the branch to publish its docs."
+            exit 1
+          fi
+          if [ "$folder" = "master" ] || [[ "$folder" =~ $version_pattern ]]; then
+            echo "::error::The branch name gives the docs folder '$folder', which is kept for master and for releases. Rename the branch to publish its docs."
+            exit 1
+          fi
         fi
+        echo "Docs folder: $folder"
+        echo "name=$folder" >> "$GITHUB_OUTPUT"
 
     - name: Download docs artifact
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
