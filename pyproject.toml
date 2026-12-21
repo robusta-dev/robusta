@@ -140,7 +140,7 @@ cssselect = "^1.1.0"
 tinycss = "^0.4"
 rsa = "^4.8"
 sphinxcontrib-details-directive = "^0.1.0"
-sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git" }
+sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
 # TODO: Attempt to have different groups (docs, lint, etc) and install them separately
 # Flake8 5.0.4 is the last version that supports Python 3.7
 # As it does not work witn sphynx-immaterial, we need to exclude it from the dev dependencies
@@ -162,7 +162,7 @@ types-tabulate = "^0.8.10"
 all = ["Flask", "grafana-api", "watchdog", "better-exceptions", "tabulate", "kafka-python", "prometheus-api-client", "supabase", "datadog-api-client", "sentry-sdk", "poetry-core"]
 
 [tool.poetry.group.dev.dependencies]
-sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git" }
+sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
 sphinx-reredirects = "^0.1.1"
 freezegun = "^1.4.0"
 # Bump to fix CVE-2026-82397 (High)

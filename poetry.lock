@@ -3592,7 +3592,7 @@ keys = ["pymdown-extensions"]
 [package.source]
 type = "git"
 url = "https://github.com/robusta-dev/robusta-immaterial.git"
-reference = "HEAD"
+reference = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c"
 resolved_reference = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c"
 
 [[package]]
@@ -3612,7 +3612,7 @@ sphinx = ">4.2.0"
 [package.source]
 type = "git"
 url = "https://github.com/robusta-dev/sphinx-jinja.git"
-reference = "HEAD"
+reference = "93cd0f883707e6b755a9d1b330ec35517548cdd2"
 resolved_reference = "93cd0f883707e6b755a9d1b330ec35517548cdd2"
 
 [[package]]
@@ -4539,4 +4539,4 @@ all = ["Flask", "better-exceptions", "datadog-api-client", "grafana-api", "kafka
 [metadata]
 lock-version = "2.0"
 python-versions = ">=3.11, <3.12"
-content-hash = "40d95d81466231ee38f73a9ac67427c64364291bf1a0e91511e3a9aca53b0e54"
+content-hash = "30d4d634d8af2c9872ef3fcdf33625e3be48cb28b708a771b51e204a60e10b16"
