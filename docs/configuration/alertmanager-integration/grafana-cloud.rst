@@ -3,8 +3,6 @@
 Grafana Cloud
 *************
 
-For configuring metric querying and advanced settings, see :doc:`/configuration/metric-providers-grafana-cloud`.
-
 Send Alerts to Robusta
 =======================
 
