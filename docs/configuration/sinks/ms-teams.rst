@@ -9,8 +9,8 @@ MS Teams
    Open the `MS Teams settings page <https://platform.robusta.dev/settings/slack-and-teams>`_ in the Robusta platform to connect HolmesGPT to MS Teams. This adds a single HolmesGPT bot that powers all of the flows below:
 
    - **Chat** — ``@mention`` the bot in any channel to investigate issues on demand; it replies in the thread.
-   - **Alerts** — let :robusta-url:`Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>` automatically investigate incoming alerts and post the findings to MS Teams.
-   - **Custom events** — use :robusta-url:`Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>` to react to arbitrary events and notify MS Teams.
+   - **Alerts** — let `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ automatically investigate incoming alerts and post the findings to MS Teams.
+   - **Custom events** — use `Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>`_ to react to arbitrary events and notify MS Teams.
 
    These are separate flows that share the same bot: chat is interactive, while Alerts Triage and Triggered Workflows run automatically.
 
