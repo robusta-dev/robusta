@@ -36,7 +36,6 @@ SUPABASE_LOGIN_RETRY_MAX_BACKOFF_SEC = float(os.environ.get("SUPABASE_LOGIN_RETR
 # separately from SUPABASE_TIMEOUT_SECONDS so an unreachable platform fails (and retries)
 # promptly instead of parking every attempt on the full read budget.
 SUPABASE_CONNECT_TIMEOUT_SECONDS = float(os.environ.get("SUPABASE_CONNECT_TIMEOUT_SECONDS", 10))
-GRAFANA_RENDERER_URL = os.environ.get("GRAFANA_RENDERER_URL", "http://127.0.0.1:8281/render")
 RESOURCE_UPDATES_CACHE_TTL_SEC = os.environ.get("RESOURCE_UPDATES_CACHE_TTL_SEC", 120)
 INTERNAL_PLAYBOOKS_ROOT = os.environ.get("INTERNAL_PLAYBOOKS_ROOT", "/app/src/robusta/core/playbooks/internal")
 DEFAULT_TIMEZONE = pytz.timezone(os.environ.get("DEFAULT_TIMEZONE", "UTC"))
@@ -49,12 +48,12 @@ PROMETHEUS_REQUEST_TIMEOUT_SECONDS = float(os.environ.get("PROMETHEUS_REQUEST_TI
 PROMETHEUS_ENABLED = os.environ.get("PROMETHEUS_ENABLED", "false").lower() == "true"
 MANAGED_CONFIGURATION_ENABLED = os.environ.get("MANAGED_CONFIGURATION_ENABLED", "false").lower() == "true"
 PROMETHEUS_SSL_ENABLED = os.environ.get("PROMETHEUS_SSL_ENABLED", "false").lower() == "true"
+# Multi-tenant Prometheus (e.g. Mimir): label on the action's namespace, sent as the tenant header.
+# Env vars, not global_config, so a request from the UI can't override them.
+PROMETHEUS_TENANT_LABEL = os.environ.get("PROMETHEUS_TENANT_LABEL")
+PROMETHEUS_TENANT_HEADER = os.environ.get("PROMETHEUS_TENANT_HEADER", "X-Scope-OrgID")
 
 INCOMING_REQUEST_TIME_WINDOW_SECONDS = int(os.environ.get("INCOMING_REQUEST_TIME_WINDOW_SECONDS", 3600))
-
-RELAY_EXTERNAL_ACTIONS_URL = os.environ.get(
-    "RELAY_EXTERNAL_ACTIONS_URL", "https://api.robusta.dev/integrations/generic/actions"
-)
 
 GIT_MAX_RETRIES = int(os.environ.get("GIT_MAX_RETRIES", 100))
 
@@ -107,7 +106,6 @@ DISCOVERY_MAX_BATCHES = int(os.environ.get("DISCOVERY_MAX_BATCHES", 25))
 DISCOVERY_BATCH_SIZE = int(os.environ.get("DISCOVERY_BATCH_SIZE", 30000))
 DISCOVERY_POD_OWNED_PODS = load_bool("DISCOVERY_POD_OWNED_PODS", False)
 
-DISABLE_HELM_MONITORING = load_bool("DISABLE_HELM_MONITORING", False)
 DISABLE_FINDINGS_PERSISTENCE = load_bool("DISABLE_FINDINGS_PERSISTENCE", False)
 DISABLE_DISCOVERY = load_bool("DISABLE_DISCOVERY", False)
 DISABLE_RESOURCE_WATCH_PERSISTENCE = load_bool("DISABLE_RESOURCE_WATCH_PERSISTENCE", False)
@@ -140,9 +138,6 @@ RRM_PERIOD_SEC = int(os.environ.get("RRM_PERIOD_SEC", 90))
 MAX_ALLOWED_RULES_PER_CRD_ALERT = int(os.environ.get("MAX_ALLOWED_RULES_PER_CRD_ALERT", 600))
 
 IMAGE_REGISTRY = os.environ.get("IMAGE_REGISTRY", "robustadev")
-
-FIO_IMAGE = os.environ.get("FIO_IMAGE", "robusta-fio-benchmark:1.0")
-DISK_TOOLS_IMAGE = os.environ.get("DISK_TOOLS_IMAGE", "disk-tools:1.8")
 
 CLUSTER_DOMAIN = os.environ.get("CLUSTER_DOMAIN", "cluster.local")
 
@@ -178,5 +173,13 @@ SENTRY_ENABLED = SEND_ADDITIONAL_TELEMETRY and SENTRY_DSN
 # enable custom CRDs supported by robusta "["StrimziPodSet", "Cluster"]"
 CUSTOM_CRD = json.loads(os.environ.get("CUSTOM_CRD", "[]"))
 SET_KRR_SECURITY_CONTEXT = load_bool("SET_KRR_SECURITY_CONTEXT", False)
+KRR_CRONJOB_ENABLED = load_bool("KRR_CRONJOB_ENABLED", False)
+ENABLE_POD_DELETE = load_bool("ENABLE_POD_DELETE", False)
+ENABLE_JOB_DELETE = load_bool("ENABLE_JOB_DELETE", False)
+ENABLE_NODE_EDIT = load_bool("ENABLE_NODE_EDIT", False)
+ENABLE_POD_EVICT = load_bool("ENABLE_POD_EVICT", False)
+ENABLE_ROBUSTA_CONFIG_MAP_CREATE = load_bool("ENABLE_ROBUSTA_CONFIG_MAP_CREATE", False)
+ENABLE_ROBUSTA_CONFIG_MAP_EDIT = load_bool("ENABLE_ROBUSTA_CONFIG_MAP_EDIT", False)
+DISABLE_CREATE_FROM_SERVICE_ACCOUNT = load_bool("DISABLE_CREATE_FROM_SERVICE_ACCOUNT", False)
 
 KUBECTL_CMD_TIMEOUT_SEC=int(os.environ.get("KUBECTL_CMD_TIMEOUT_SEC", 180))

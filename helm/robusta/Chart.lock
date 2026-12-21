@@ -1,9 +1,9 @@
 dependencies:
 - name: kube-prometheus-stack
   repository: https://prometheus-community.github.io/helm-charts
-  version: 72.0.1
+  version: 93.11.1
 - name: holmes
   repository: https://robusta-charts.storage.googleapis.com
-  version: 0.42.0
-digest: sha256:1ec000fa33776470deb5ad7416af844222da36150c924d558946920b6e253247
-generated: "2026-09-28T16:56:23.68130261Z"
+  version: 0.50.0
+digest: sha256:f1340adbbf708adbe40f449f9f6e7a8c01d7d07507787cc1196e2b393bf43a48
+generated: "2026-12-20T20:20:17.311087+02:00"

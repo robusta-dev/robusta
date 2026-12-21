@@ -11,9 +11,10 @@ from werkzeug.middleware.dispatcher import DispatcherMiddleware
 
 from robusta.clients.robusta_client import fetch_runner_info
 from robusta.core.model.env_vars import NUM_EVENT_THREADS, PORT, TRACE_INCOMING_ALERTS, TRACE_INCOMING_REQUESTS, \
-    PROCESSED_ALERTS_CACHE_TTL, PROCESSED_ALERTS_CACHE_MAX_SIZE, RUNNER_VERSION, RUNNER_BIND_ADDR, ENABLE_TELEMETRY
+    PROCESSED_ALERTS_CACHE_TTL, PROCESSED_ALERTS_CACHE_MAX_SIZE, RUNNER_VERSION, RUNNER_BIND_ADDR, ENABLE_TELEMETRY, \
+    INSTALLATION_NAMESPACE, KRR_CRONJOB_ENABLED, RELEASE_NAME
 from robusta.core.playbooks.playbooks_event_handler import PlaybooksEventHandler
-from robusta.core.triggers.helm_releases_triggers import HelmReleasesTriggerEvent, IncomingHelmReleasesEventPayload
+from robusta.core.reporting.consts import ScanState, ScanType
 from robusta.integrations.kubernetes.base_triggers import IncomingK8sEventPayload, K8sTriggerEvent
 from robusta.integrations.prometheus.models import AlertManagerEvent, PrometheusAlert
 from robusta.integrations.prometheus.trigger import PrometheusTriggerEvent
@@ -23,6 +24,9 @@ from robusta.utils.task_queue import QueueMetrics, TaskQueue
 
 app = Flask(__name__)
 app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/metrics": make_wsgi_app()})
+
+# the only action the trigger endpoint runs
+SCAN_RESULT_ACTION = "process_scan"
 
 
 class Web:
@@ -117,19 +121,6 @@ class Web:
         return hash_value.digest()
 
     @staticmethod
-    @app.route("/api/helm-releases", methods=["POST"])
-    def handle_helm_releases():
-        req_json = request.get_json()
-        Web._trace_incoming("received helm release trigger events via api", req_json)
-        logging.debug("received helm release trigger events via api\n")
-        helm_release_payload = IncomingHelmReleasesEventPayload.parse_obj(req_json)
-        for helm_release in helm_release_payload.data:
-            Web.api_server_queue.add_task(
-                Web.event_handler.handle_trigger, HelmReleasesTriggerEvent(helm_release=helm_release)
-            )
-        return jsonify(success=True)
-
-    @staticmethod
     @app.route("/api/handle", methods=["POST"])
     def handle_api_server_event():
         data = request.get_json()["data"]
@@ -141,20 +132,40 @@ class Web:
     @staticmethod
     @app.route("/api/trigger", methods=["POST"])
     def handle_manual_trigger():
+        """
+        Receives the result of a scan of the KRR CronJob.
+
+        This endpoint is restricted to KRR scan results: it runs only process_scan, and only with the KRR CronJob enabled.
+        """
         data = request.get_json()
-        Web._trace_incoming("trigger", data)
-        if not data.get("action_name", None):
-            msg = f"Illegal trigger request {data}"
-            logging.error(msg)
-            return {"success": False, "msg": msg}
+        action_params = data.get("action_params")
+        if data.get("action_name") != SCAN_RESULT_ACTION or not isinstance(action_params, dict):
+            logging.warning(f"Rejected trigger request. Only {SCAN_RESULT_ACTION} is accepted on this endpoint.")
+            return abort(403)
+
+        scan_id = action_params.get("scan_id")
+        if not isinstance(scan_id, str) or not KRR_CRONJOB_ENABLED:
+            logging.warning(f"Rejected scan result. The KRR CronJob is not enabled, or scan_id is missing: {scan_id}")
+            return abort(403)
+
+        # the runner creates the scan row for the CronJob
+        try:
+            Web.loader.registry.get_event_emitter().emit_event(
+                "scan_updated",
+                scan_id=scan_id,
+                metadata={"job": {"name": f"{RELEASE_NAME}-krr", "namespace": INSTALLATION_NAMESPACE}},
+                state=ScanState.PENDING,
+                type=ScanType.KRR,
+                start_time=action_params.get("start_time"),
+            )
+        except Exception:
+            logging.exception(f"Failed to create the scan {scan_id} before processing its result")
 
         return jsonify(
             Web.event_handler.run_external_action(
-                action_name=data["action_name"],
-                action_params=data.get("action_params", None),
+                action_name=SCAN_RESULT_ACTION,
+                action_params=action_params,
                 sinks=data.get("sinks", None),
-                sync_response=data.get("sync_response", False),
-                no_sinks=data.get("no_sinks", False),
             )
         )
 

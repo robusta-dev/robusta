@@ -1,21 +1,24 @@
+import functools
 import json
 import logging
 from collections import defaultdict
 from datetime import datetime
 import os
 import threading
+import weakref
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 from uuid import uuid4
 from cachetools import TTLCache
 import httpx
 import requests
 from supabase_auth.errors import AuthRetryableError
-from postgrest._sync.request_builder import SyncQueryRequestBuilder
+from postgrest._sync.request_builder import SyncQueryRequestBuilder, SyncSingleRequestBuilder
 from postgrest.base_request_builder import BaseFilterRequestBuilder, QueryArgs
 from postgrest.exceptions import APIError as PostgrestAPIError
 from postgrest.types import ReturnMethod
 from postgrest.utils import sanitize_param
-from supabase import create_client
+from supabase import Client, create_client
 from supabase.lib.client_options import SyncClientOptions as ClientOptions
 from tenacity import RetryCallState, Retrying, retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -30,7 +33,6 @@ from robusta.core.model.env_vars import (
     SUPABASE_LOGIN_RETRY_MAX_BACKOFF_SEC,
     SUPABASE_TIMEOUT_SECONDS,
 )
-from robusta.core.model.helm_release import HelmRelease
 from robusta.core.model.jobs import JobInfo
 from robusta.core.model.namespaces import NamespaceInfo
 from robusta.core.model.nodes import NodeInfo
@@ -57,7 +59,6 @@ EVIDENCE_TABLE = "Evidence"
 ISSUES_TABLE = "Issues"
 CLUSTERS_STATUS_TABLE = "ClustersStatus"
 JOBS_TABLE = "Jobs"
-HELM_RELEASES_TABLE = "HelmReleases"
 NAMESPACES_TABLE = "Namespaces"
 UPDATE_CLUSTER_NODE_COUNT = "update_cluster_node_count_v2"
 SCANS_RESULT_TABLE = "ScansResults"
@@ -89,14 +90,55 @@ KEY_CACHE = TTLCache(maxsize=1, ttl=24 * 60 * 60)
     retry=retry_if_exception_type((requests.ConnectionError, requests.Timeout)),
     reraise=True,
 )
-def _request_supabase_api_key(params: dict) -> Optional[str]:
-    url = f"{ROBUSTA_API_ENDPOINT}/api/config/supabase-keys"
+def _request_supabase_api_key(api_endpoint: str, params: dict) -> Optional[str]:
+    url = f"{api_endpoint}/api/config/supabase-keys"
     response = requests.get(url, params=params, timeout=10)
     response.raise_for_status()
     return response.json().get("api_key")
 
 
-def fetch_supabase_api_key(account_id: str, cluster: str) -> Optional[str]:
+def _hostname(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+
+
+def _is_robusta_saas_url(url: str) -> bool:
+    host = _hostname(url)
+    return host == "robusta.dev" or host.endswith((".robusta.dev", ".supabase.co"))
+
+
+# Each SaaS store's key is served by its own region's API. Helm values generated before 2026-05 leave
+# ROBUSTA_API_ENDPOINT on the US default even for EU/AP accounts.
+SAAS_STORE_KEY_ENDPOINTS = {
+    # each region's custom domain and the Supabase project domain it points to
+    "sp.robusta.dev": "https://api.robusta.dev",
+    "xvyhpoxfmtpuqqeyqkso.supabase.co": "https://api.robusta.dev",
+    "sp.eu.robusta.dev": "https://api.eu.robusta.dev",
+    "fdeazqbagpxzlaumbahw.supabase.co": "https://api.eu.robusta.dev",
+    "sp.ap.robusta.dev": "https://api.ap.robusta.dev",
+    "xvtsnzetsdaiyobgdlic.supabase.co": "https://api.ap.robusta.dev",
+}
+
+
+def should_fetch_keys_from_saas(store_url: str) -> bool:
+    """Whether the relay at ROBUSTA_API_ENDPOINT can hand out an api key for this store.
+
+    Robusta's SaaS relay only holds keys for Robusta's SaaS stores. A self-hosted runner
+    whose ROBUSTA_API_ENDPOINT was left on the SaaS default would leave the cluster for a
+    key that cannot sign in to its own store, and egress policies alert on that (ROB-1743).
+    """
+    return not _is_robusta_saas_url(ROBUSTA_API_ENDPOINT) or _is_robusta_saas_url(store_url)
+
+
+def fetch_supabase_api_key(account_id: str, cluster: str, store_url: str) -> Optional[str]:
+    if not should_fetch_keys_from_saas(store_url):
+        logging.info(
+            f"Not fetching the api key from {ROBUSTA_API_ENDPOINT}: it is Robusta SaaS and the store "
+            f"host '{_hostname(store_url)}' is not. Using the api key from the Robusta token."
+        )
+        return None
     params = {
         "account_id": account_id,
         "cluster": cluster,
@@ -104,10 +146,16 @@ def fetch_supabase_api_key(account_id: str, cluster: str) -> Optional[str]:
         "component_version": RUNNER_VERSION,
     }
     try:
-        return _request_supabase_api_key(params)
+        api_endpoint = SAAS_STORE_KEY_ENDPOINTS.get(_hostname(store_url), ROBUSTA_API_ENDPOINT)
+        return _request_supabase_api_key(api_endpoint, params)
     except Exception as e:
         logging.warning(f"Failed to fetch the api key from relay: {e}")
         return None
+
+
+def _is_jwt_error(exc: PostgrestAPIError) -> bool:
+    message = (exc.message or "").lower()
+    return exc.code in ("PGRST301", "PGRST303") or "jwt expired" in message
 
 
 class _AuthHttpClient(httpx.Client):
@@ -121,7 +169,26 @@ class _AuthHttpClient(httpx.Client):
         self.close()
 
 
+class _DalHttpClient(httpx.Client):
+    """The httpx client for the PostgREST requests of one SupabaseDal.
+
+    It knows its DAL, so that a failed request can be traced back to the DAL that sent it.
+    The reference is weak: the client must not keep its DAL alive.
+    """
+
+    def __init__(self, dal: "SupabaseDal", **kwargs):
+        super().__init__(**kwargs)
+        self.__dal_ref = weakref.ref(dal)
+
+    @property
+    def dal(self) -> Optional["SupabaseDal"]:
+        """The DAL of this client, or None when the DAL was released."""
+        return self.__dal_ref()
+
+
 class SupabaseDal(AccountResourceFetcher):
+    __patch_lock = threading.Lock()
+
     def __init__(
         self,
         url: str,
@@ -145,9 +212,14 @@ class SupabaseDal(AccountResourceFetcher):
         options = ClientOptions(postgrest_client_timeout=SUPABASE_TIMEOUT_SECONDS, auto_refresh_token=True)
         self.email = email
         self.password = password
+        self.__reauth_lock = threading.Lock()
+        # One HTTP client for the requests of every supabase client that this DAL builds, with
+        # the settings postgrest gives its own.
+        self.__http_client = _DalHttpClient(
+            self, timeout=SUPABASE_TIMEOUT_SECONDS, follow_redirects=True, http2=True
+        )
         self.__connect(options)
         self.patch_postgrest_execute()
-        self.client.auth.on_auth_state_change(self.__update_token_patch)
         self.sink_name = sink_name
         self.persist_events = persist_events
         self.signing_key = signing_key
@@ -157,7 +229,7 @@ class SupabaseDal(AccountResourceFetcher):
 
     def __connect(self, options: ClientOptions):
         self.options = options
-        relay_key = fetch_supabase_api_key(self.account_id, self.cluster)
+        relay_key = fetch_supabase_api_key(self.account_id, self.cluster, self.url)
         for key in filter(None, (KEY_CACHE.pop("key", None), relay_key)):
             try:
                 self.__login(key, options)
@@ -168,11 +240,18 @@ class SupabaseDal(AccountResourceFetcher):
         self.__login(self.key, options)
 
     def __login(self, api_key: str, options: ClientOptions):
-        self.client = create_client(self.url, api_key, options)
-        self.__apply_auth_client_timeout()
-        self.user_id = self.sign_in()
+        client = create_client(self.url, api_key, options)
+        client.auth.on_auth_state_change(lambda event, session: self.__update_token_patch(client, event, session))
+        self.__apply_auth_client_timeout(client)
+        # Set after the client is built, so that the auth client keeps an HTTP client of its own.
+        client.options.httpx_client = self.__http_client
+        user_id = self.sign_in(client)
+        # Only a client that is signed in replaces the one in use: requests of other threads
+        # keep the previous client until then, and a failed sign-in leaves it in place.
+        self.client = client
+        self.user_id = user_id
 
-    def __apply_auth_client_timeout(self) -> None:
+    def __apply_auth_client_timeout(self, client: Client) -> None:
         """Give the auth (GoTrue) client the configured timeout, over HTTP/1.1.
 
         ``ClientOptions.postgrest_client_timeout`` only reaches postgrest. supabase 2.5.1
@@ -191,7 +270,7 @@ class SupabaseDal(AccountResourceFetcher):
         safe, and this DAL is shared across threads (the same problem as ROB-228). No
         transport is passed, so environment proxies keep being honored as before.
         """
-        auth_client = self.client.auth
+        auth_client = client.auth
         http_client = _AuthHttpClient(
             timeout=httpx.Timeout(
                 SUPABASE_TIMEOUT_SECONDS,
@@ -219,23 +298,50 @@ class SupabaseDal(AccountResourceFetcher):
         admin._http_client = http_client
         previous.close()
 
-    def patch_postgrest_execute(self):
-        # This is somewhat hacky.
-        def execute_with_retry(_self):
-            try:
-                return self._original_execute(_self)
-            except PostgrestAPIError as exc:
-                message = exc.message or ""
-                if exc.code == "PGRST301" or "expired" in message.lower():
-                    # JWT expired. Sign in again and retry the query
-                    logging.error("JWT token expired/invalid, signing in to Supabase again")
-                    self.__connect(self.options)
-                    return self._original_execute(_self)
-                else:
-                    raise
+    @staticmethod
+    def patch_postgrest_execute():
+        """Patch postgrest once for the process, however many DALs are built."""
+        with SupabaseDal.__patch_lock:
+            for builder in (SyncQueryRequestBuilder, SyncSingleRequestBuilder):
+                if not getattr(builder.execute, "is_patched_by_supabase_dal", False):
+                    execute_with_retry = SupabaseDal.__with_jwt_retry(builder.execute)
+                    execute_with_retry.is_patched_by_supabase_dal = True
+                    builder.execute = execute_with_retry
 
-        self._original_execute = SyncQueryRequestBuilder.execute
-        SyncQueryRequestBuilder.execute = execute_with_retry
+    @staticmethod
+    def __with_jwt_retry(original_execute):
+        # This is somewhat hacky.
+        @functools.wraps(original_execute)
+        def execute_with_retry(request_builder):
+            try:
+                return original_execute(request_builder)
+            except PostgrestAPIError as exc:
+                if not _is_jwt_error(exc):
+                    raise
+                session = request_builder.request.session
+                if not isinstance(session, _DalHttpClient):
+                    # This wrapper runs for every PostgREST request in the process. A request that
+                    # was not sent by a SupabaseDal has no DAL that can sign in for it.
+                    raise
+                dal = session.dal
+                if dal is None:
+                    # The DAL of this client was released.
+                    raise
+                # The request keeps the headers it was built with.
+                headers = request_builder.request.headers
+                headers.update(dal.__reauthorize(headers.get("Authorization")))
+                return original_execute(request_builder)
+
+        return execute_with_retry
+
+    def __reauthorize(self, rejected_authorization: Optional[str]) -> Dict[str, str]:
+        with self.__reauth_lock:
+            # Another thread may already have replaced the rejected token.
+            if self.client.options.headers.get("Authorization") == rejected_authorization:
+                logging.warning("JWT token expired/invalid, signing in to Supabase again")
+                self.__connect(self.options)
+            headers = self.client.options.headers
+            return {"Authorization": headers["Authorization"], "apiKey": headers["apiKey"]}
 
     def __to_db_scanResult(self, scanResult: ScanReportRow) -> Dict[Any, Any]:
         db_sr = scanResult.dict()
@@ -631,48 +737,10 @@ class SupabaseDal(AccountResourceFetcher):
             logging.exception(f"Failed to delete namespace {namespace_name} error: {e}")
             raise
 
-    # helm release
-    def get_active_helm_release(self) -> List[HelmRelease]:
-        try:
-            res = (
-                self.client.table(HELM_RELEASES_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing helm releases (supabase) error: {e}")
-            raise
-
-        return [HelmRelease.from_db_row(helm_release) for helm_release in res.data]
-
-    def __to_db_helm_release(self, helm_release: HelmRelease) -> Dict[Any, Any]:
-        db_helm_release = helm_release.dict()
-        db_helm_release["account_id"] = self.account_id
-        db_helm_release["cluster_id"] = self.cluster
-        db_helm_release["service_key"] = helm_release.get_service_key()
-        db_helm_release["updated_at"] = "now()"
-        return db_helm_release
-
-    def publish_helm_releases(self, helm_releases: List[HelmRelease]):
-        if not helm_releases:
-            return
-
-        db_helm_releases = [self.__to_db_helm_release(helm_release) for helm_release in helm_releases]
-        logging.debug(f"[supabase] Publishing the helm_releases {db_helm_releases}")
-
-        try:
-            self.client.table(HELM_RELEASES_TABLE).upsert(db_helm_releases, returning=ReturnMethod.minimal).execute()
-        except Exception as e:
-            logging.error(f"Failed to persist helm_releases {helm_releases} error: {e}")
-            raise
-
-    def __sign_in_once(self) -> str:
-        res = self.client.auth.sign_in_with_password({"email": self.email, "password": self.password})
-        self.client.auth.set_session(res.session.access_token, res.session.refresh_token)
-        self.client.postgrest.auth(res.session.access_token)
+    def __sign_in_once(self, client: Client) -> str:
+        res = client.auth.sign_in_with_password({"email": self.email, "password": self.password})
+        client.auth.set_session(res.session.access_token, res.session.refresh_token)
+        client.postgrest.auth(res.session.access_token)
         return res.user.id
 
     @staticmethod
@@ -685,8 +753,8 @@ class SupabaseDal(AccountResourceFetcher):
             retry_state.next_action.sleep if retry_state.next_action else 0,
         )
 
-    def sign_in(self) -> str:
-        """Log in to Supabase, retrying transient network failures.
+    def sign_in(self, client: Optional[Client] = None) -> str:
+        """Log in to Supabase on ``client`` (default: the client in use), retrying transient network failures.
 
         A single failure here used to be fatal: it propagates out of ``__init__`` through
         Robusta sink construction up to ConfigLoader, which kills the whole runner process
@@ -708,7 +776,7 @@ class SupabaseDal(AccountResourceFetcher):
                 before_sleep=self.__log_sign_in_retry,
                 reraise=True,
             )
-            return login(self.__sign_in_once)
+            return login(self.__sign_in_once, client or self.client)
         except Exception as e:
             # Check if this is a DNS-related error
             error_msg = str(e).lower()
@@ -922,10 +990,12 @@ class SupabaseDal(AccountResourceFetcher):
             logging.exception(f"Failed to set account resource status to {status_type}")
             raise
 
-    def __update_token_patch(self, event, session):
-        logging.debug(f"Event {event}, Session {session}")
-        if session and event == "TOKEN_REFRESHED":
-            self.client.postgrest.auth(session.access_token)
+    def __update_token_patch(self, client: Client, event, session):
+        logging.debug(f"Auth event {event}")
+        # A client that was replaced can still refresh, and its token is not for the client in use.
+        # A client that is still signing in is not in use yet; __sign_in_once sets its token.
+        if client is getattr(self, "client", None) and session and event == "TOKEN_REFRESHED":
+            client.postgrest.auth(session.access_token)
 
     def set_cluster_active(self, active: bool) -> None:
         try:

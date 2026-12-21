@@ -38,7 +38,15 @@ from typing import List, Optional, Union
 
 import requests
 from pydantic.v1 import SecretStr
-from robusta.api import ActionException, ActionParams, ErrorCodes, PrometheusKubernetesAlert, RateLimiter, action
+from robusta.api import (
+    ActionException,
+    ActionParams,
+    ErrorCodes,
+    PrometheusKubernetesAlert,
+    RateLimiter,
+    action,
+)
+from robusta.core.model.events import ExecutionContext
 
 
 class TriggerWorkflowParams(ActionParams):
@@ -115,30 +123,30 @@ def _rate_limit_allows(
     return False
 
 
-@action
-def trigger_workflow(alert: PrometheusKubernetesAlert, params: TriggerWorkflowParams):
-    """
-    Trigger one or more Robusta platform Triggered Workflows (e.g. a Holmes
-    investigation), sending the entire alert payload and the cluster name as
-    the workflow's trigger payload.
-    """
+def _workflow_ids(params: TriggerWorkflowParams, action_name: str) -> List[str]:
     workflow_ids = params.workflow_id if isinstance(params.workflow_id, list) else [params.workflow_id]
     workflow_ids = [w.strip() for w in workflow_ids if w and w.strip()]
     if not workflow_ids:
-        raise ActionException(ErrorCodes.ACTION_UNEXPECTED_ERROR, "trigger_workflow: no workflow_id provided")
+        raise ActionException(ErrorCodes.ACTION_UNEXPECTED_ERROR, f"{action_name}: no workflow_id provided")
+    return workflow_ids
 
-    if params.rate_limit_labels and not _rate_limit_allows(alert, params, workflow_ids):
-        return
 
-    context = alert.get_context()
-    account_id = params.account_id or context.account_id
-
-    query_params: List[tuple] = [("account_id", account_id), ("origin", params.origin)]
+def _post_workflow_trigger(
+    params: TriggerWorkflowParams,
+    action_name: str,
+    context: ExecutionContext,
+    workflow_ids: List[str],
+    cluster: Optional[str],
+    event_type: Optional[str],
+    payload: dict,
+    event_desc: str,
+):
+    query_params: List[tuple] = [("account_id", params.account_id or context.account_id), ("origin", params.origin)]
     query_params.extend(("workflow_id", workflow_id) for workflow_id in workflow_ids)
-    if params.route_to_alert_cluster:
-        query_params.append(("cluster", context.cluster_name))
-
-    payload = build_workflow_trigger_payload(alert)
+    if cluster is not None:
+        query_params.append(("cluster", cluster))
+    if event_type:
+        query_params.append(("type", event_type))
 
     try:
         response = requests.post(
@@ -151,17 +159,40 @@ def trigger_workflow(alert: PrometheusKubernetesAlert, params: TriggerWorkflowPa
     except Exception as e:
         raise ActionException(
             ErrorCodes.ACTION_UNEXPECTED_ERROR,
-            f"trigger_workflow: failed to reach {params.url} for alert {alert.alert_name}: {e}",
+            f"{action_name}: failed to reach {params.url} for {event_desc}: {e}",
         )
 
     if not (200 <= response.status_code < 300):
         raise ActionException(
             ErrorCodes.ACTION_UNEXPECTED_ERROR,
-            f"trigger_workflow: {params.url} returned {response.status_code} "
-            f"for alert {alert.alert_name}: {response.text[:500]}",
+            f"{action_name}: {params.url} returned {response.status_code} for {event_desc}: {response.text[:500]}",
         )
 
     logging.info(
-        f"trigger_workflow: triggered workflow(s) {workflow_ids} for alert "
-        f"{alert.alert_name} on cluster {context.cluster_name}"
+        f"{action_name}: triggered workflow(s) {workflow_ids} for {event_desc} on cluster {context.cluster_name}"
+    )
+
+
+@action
+def trigger_workflow(alert: PrometheusKubernetesAlert, params: TriggerWorkflowParams):
+    """
+    Trigger one or more Robusta platform Triggered Workflows (e.g. a Holmes
+    investigation), sending the entire alert payload and the cluster name as
+    the workflow's trigger payload.
+    """
+    workflow_ids = _workflow_ids(params, "trigger_workflow")
+
+    if params.rate_limit_labels and not _rate_limit_allows(alert, params, workflow_ids):
+        return
+
+    context = alert.get_context()
+    _post_workflow_trigger(
+        params,
+        "trigger_workflow",
+        context,
+        workflow_ids,
+        cluster=context.cluster_name if params.route_to_alert_cluster else None,
+        event_type=None,
+        payload=build_workflow_trigger_payload(alert),
+        event_desc=f"alert {alert.alert_name}",
     )
