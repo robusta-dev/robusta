@@ -16,7 +16,7 @@ For configuring metric querying from AWS Managed Prometheus, see :doc:`/configur
 Send Alerts to Robusta
 ======================
 
-To send alerts to Robusta, you'll need to:
+To send alerts to Robusta through Amazon Managed Grafana:
 
 1. Set up Amazon Managed Grafana with your AMP workspace
 2. Configure Grafana alerts to send to Robusta
