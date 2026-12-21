@@ -2,6 +2,7 @@
 *
 !pyproject.toml
 !poetry.lock
+!.github/poetry-requirements.txt
 !src/
 !playbooks/
 !scripts/client_configuration_get_default_patch.diff
