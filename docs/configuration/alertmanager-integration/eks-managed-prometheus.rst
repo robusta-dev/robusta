@@ -9,14 +9,14 @@ AWS Managed Prometheus Alerts
    Please contact our team for support on Slack (https://bit.ly/robusta-slack) or by email (support@robusta.dev).
    We're working on updating the documentation.
 
-AWS Managed Prometheus uses Amazon Managed Grafana for alerting. To send alerts to Robusta, configure your Grafana instance to forward alerts.
+AWS Managed Prometheus has its own alert manager, but it forwards alerts only to Amazon SNS and PagerDuty, not to a webhook. To send alerts to Robusta, alert from Amazon Managed Grafana and forward its alerts.
 
 For configuring metric querying from AWS Managed Prometheus, see :doc:`/configuration/metric-providers-aws`.
 
 Send Alerts to Robusta
 ======================
 
-Since AWS Managed Prometheus doesn't have a built-in AlertManager, you'll need to:
+Since the AWS Managed Prometheus alert manager can't forward alerts to a webhook, you'll need to:
 
 1. Set up Amazon Managed Grafana with your AMP workspace
 2. Configure Grafana alerts to send to Robusta

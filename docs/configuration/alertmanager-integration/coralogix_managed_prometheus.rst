@@ -25,13 +25,13 @@ Common Configuration (for both webhooks)
     https://api.robusta.dev/integrations/generic/alertmanager
 
 3. Select the Post Method.
-4. In the Edit headers replace it with
+4. In the Edit headers replace it with the following, where ``<TOKEN>`` is ``<ACCOUNT_ID> <SIGNING_KEY>``:
 
 .. code-block:: json
 
     {
       "Content-Type": "application/json",
-      "Authorization": "Bearer <TOKEN>" # where token is '<ACCOUNT_ID> <SIGNING_KEY>'
+      "Authorization": "Bearer <TOKEN>"
     }
 
 
@@ -56,19 +56,16 @@ Firing Alerts Webhook
           "endsAt": "1970-01-01T00:00:00Z",
           "generatorURL": "$ALERT_URL",
           "source": "Coralogix",
-          "description": "$ALERT_DESCRIPTION",
           "fingerprint": "$ALERT_UNIQUE_IDENTIFIER",
           "annotations": {},
           "labels": {
-            "cluster_name": "MY_CLUSTER_NAME", # make sure to add your cluster name here for this webhook. Both "cluster" or "cluster_name" labels are also supported
+            "cluster_name": "MY_CLUSTER_NAME",
             "alertname": "$ALERT_NAME",
             "severity": "$EVENT_SEVERITY",
             "application": "$APPLICATION_NAME",
             "subsystem": "$SUBSYSTEM_NAME",
             "team": "$TEAM_NAME",
             "alert_url": "$ALERT_URL"
-            # Add any additional alert specific fields here
-            # see here for more parameters https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks
           }
         }
       ]
@@ -99,11 +96,10 @@ Resolved Alerts Webhook
           "endsAt": "$EVENT_TIMESTAMP_ISO",
           "generatorURL": "$ALERT_URL",
           "source": "Coralogix",
-          "description": "$ALERT_DESCRIPTION",
           "fingerprint": "$ALERT_UNIQUE_IDENTIFIER",
           "annotations": {},
           "labels": {
-            "cluster_name": "MY_CLUSTER_NAME", # make sure to add your cluster name here for this webhook. Both "cluster" or "cluster_name" labels are also supported
+            "cluster_name": "MY_CLUSTER_NAME",
             "alertname": "$ALERT_NAME",
             "severity": "$EVENT_SEVERITY",
             "application": "$APPLICATION_NAME",
@@ -120,7 +116,10 @@ Resolved Alerts Webhook
 
 .. note::
    Make sure to update the ``cluster_name`` value in both webhook bodies to match your cluster name. Both "cluster" or "cluster_name" labels are also supported.
-   For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
+   To send more alert fields, add them to ``labels``. For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
+
+.. warning::
+   Coralogix does not document escaping ``$`` parameters in the body. If an alert name or another parameter value contains a double quote, a backslash or a line break, the body can be invalid JSON, and Robusta rejects it. Keep these characters out of the names of alerts you send to Robusta.
 
 
 Configure Metric Querying
