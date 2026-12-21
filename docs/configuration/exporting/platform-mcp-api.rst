@@ -125,7 +125,7 @@ The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with 
 Holmes' own connection
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset. Every tool the platform serves to Holmes comes through it: the tools above, its lookups of past issues, configuration changes and resource recommendations, and its cross-cluster tools. From Holmes 0.31.0, the toolset turns on by itself whenever Holmes is connected to the Robusta platform. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
+Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, which turns on by itself from Holmes 0.31.0 whenever Holmes is connected to the Robusta platform. The toolset carries the Slack, Teams and incident-triage tools, the cross-cluster ``remote_*`` tools and, from Holmes 0.36.0, Holmes' lookups of past issues, configuration changes and resource recommendations. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
 
 Turning the toolset off removes all of these tools from Holmes. To turn it off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level), and remove the setting to turn it back on:
 
