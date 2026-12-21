@@ -21,14 +21,14 @@ Compatible with kube-prometheus-stack, Prometheus Operator, and more.
 Robusta integrates with Prometheus by webhook and adds features like:
 
 * [**Smart Grouping**](https://docs.robusta.dev/master/configuration/notification-grouping.html) - reduce notification spam with Slack threads 🧵
-* [**AI Investigation**](https://docs.robusta.dev/master/configuration/holmesgpt/index.html#ai-analysis) -  Kickstart alert investigation with AI (optional)
-* [**Alert Enrichment**](https://docs.robusta.dev/master/how-it-works/index.html#automatically-investigate-a-prometheus-alert) - see pod logs and other data alongside your alerts
-* [**Self-Healing**](https://docs.robusta.dev/master/tutorials/alert-remediation.html#remediate-prometheus-alerts) - define auto-remediation rules for faster fixes
+* [**AI Investigation**](https://holmesgpt.dev/) -  Kickstart alert investigation with AI (optional)
+* [**Alert Enrichment**](https://docs.robusta.dev/master/how-it-works/coverage.html#prometheus-alerts) - see pod logs and other data alongside your alerts
+* [**Self-Healing**](https://docs.robusta.dev/master/playbook-reference/prometheus-examples/alert-remediation.html) - define auto-remediation rules for faster fixes
 * [**Advanced Routing**](https://docs.robusta.dev/master/notification-routing/configuring-sinks.html) based on team, namespace, and more
 * [**Problem-Detection without PromQL**](https://docs.robusta.dev/master/playbook-reference/triggers/index.html#triggers-reference) - generate Kubernetes-native alerts for OOMKills, failing Jobs, and more
-* [**Change-Tracking**](https://docs.robusta.dev/master/tutorials/playbook-track-changes.html#track-kubernetes-changes) for Kubernetes Resources to correlate alerts and rollouts
+* [**Change-Tracking**](https://docs.robusta.dev/master/playbook-reference/kubernetes-examples/kubernetes-change-notifications.html) for Kubernetes Resources to correlate alerts and rollouts
 * [**Auto-Resolve**](https://docs.robusta.dev/master/configuration/sinks/jira.html#jira) - update external systems when alerts are resolved (e.g. Jira)
-* [**Dozens of Integrations**](https://docs.robusta.dev/master/configuration/index.html#integrations-overview) - Slack, Teams, Jira, and more
+* [**Dozens of Integrations**](https://docs.robusta.dev/master/configuration/index.html) - Slack, Teams, Jira, and more
 
 Don't have Prometheus? You can use Robusta without Prometheus, or install our all-in-one Kubernetes observability stack with Robusta and Prometheus included.
 
@@ -249,7 +249,7 @@ Robusta integrates with a variety of tools and platforms. Click on any logo to l
 <table>
   <tr>
     <td align="center" width="100">
-      <a href="https://docs.robusta.dev/master/configuration/holmesgpt/index.html">
+      <a href="https://holmesgpt.dev/">
         <img src="https://raw.githubusercontent.com/robusta-dev/holmesgpt/refs/heads/master/images/logo.png" alt="HolmesGPT" width="40">
         <br><strong>HolmesGPT</strong>
       </a>
