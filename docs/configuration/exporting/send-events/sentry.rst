@@ -187,7 +187,7 @@ Then:
 1. Open the integration's **Dashboard** tab in Sentry — each POST
    should show HTTP **200** from Robusta.
 2. Open **Incoming events** in the Robusta UI sidebar — the event
-   should appear with ``parse_status=parsed``.
+   should appear with **Parse status** ``parsed``.
 3. Open the Robusta timeline — the Sentry-sourced row should land
    within a few seconds.
 
