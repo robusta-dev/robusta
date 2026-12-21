@@ -116,7 +116,7 @@ Resolved Alerts Webhook
 
 .. note::
    Make sure to update the ``cluster_name`` value in both webhook bodies to match your cluster name. Both "cluster" or "cluster_name" labels are also supported.
-   To send more alert fields, add them to ``labels``. To show the alert's description in Robusta, set ``"annotations": {"description": "$ALERT_DESCRIPTION"}``, but only in a webhook whose alerts' descriptions have none of the characters in the warning below. For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
+   To send more alert fields, add them to ``labels``. To show the alert's description in Robusta, set ``"annotations": {"description": "$ALERT_DESCRIPTION"}`` (see the warning below). For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
 
 .. warning::
    Coralogix does not document escaping ``$`` parameters in the body. If a parameter value, such as an alert name, contains a double quote, a backslash or a line break, the body can be invalid JSON, and Robusta rejects it. Keep these characters out of the values your body sends.
