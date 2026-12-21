@@ -3,7 +3,7 @@
 Grafana Cloud
 *************
 
-This guide shows how to send alerts from Grafana Cloud's AlertManager to Robusta.
+This page covers sending Grafana Cloud alerts to Robusta and querying its metrics.
 
 For configuring metric querying and advanced settings, see :doc:`/configuration/metric-providers-grafana-cloud`.
 

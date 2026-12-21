@@ -11,7 +11,7 @@ Grafana can send alerts to the Robusta timeline for visualization and AI investi
 
 .. note::
 
-    **Using Grafana Cloud?** See the :doc:`Grafana Cloud <grafana-cloud>` guide.
+    **Using Grafana Cloud?** See the :doc:`Grafana webhook guide </configuration/exporting/send-events/grafana>`.
 
 Option 1: Send Alerts to Robusta's Timeline
 ===========================================
