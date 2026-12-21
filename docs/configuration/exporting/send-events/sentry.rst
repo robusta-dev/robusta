@@ -250,6 +250,5 @@ triggered an event:
 
 If the dashboard shows **200 responses but nothing appears in the
 Robusta timeline**, open the Robusta **Incoming events** page and look for
-rows with ``origin=sentry`` and ``parse_status=failed`` — the
-``parser_error`` column tells you which field the parser couldn't
-read.
+rows whose **Origin** is ``sentry`` and **Parse status** is ``failed`` —
+the **Errors** column tells you which field the parser couldn't read.
