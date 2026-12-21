@@ -8,11 +8,6 @@ Send Alerts to Robusta
 
 To forward Grafana Cloud alerts to Robusta through a ``Webhook`` contact point, follow :doc:`/configuration/exporting/send-events/grafana`.
 
-.. details:: Why do I see a banner in the UI that "Alerts won't show up"?
-    :class: warning
-
-    This notification is displayed until the first alert arrives at Robusta.
-
 Configure Metric Querying
 ==========================
 
