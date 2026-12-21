@@ -199,7 +199,7 @@ To apply it, upgrade with helm:
 
     .. code-block:: bash
 
-        helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=YOUR_CLUSTER
+        helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=YOUR_CLUSTER --namespace YOUR_ROBUSTA_NAMESPACE
 
 
 2. Configure an Alert
@@ -266,7 +266,7 @@ To apply it, upgrade with helm:
 
     .. code-block:: bash
 
-        helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=YOUR_CLUSTER
+        helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=YOUR_CLUSTER --namespace YOUR_ROBUSTA_NAMESPACE
 
 
 Step 5: See It in Action
