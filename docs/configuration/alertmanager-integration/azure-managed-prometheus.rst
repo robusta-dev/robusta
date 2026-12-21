@@ -12,7 +12,7 @@ Send Alerts to Robusta
 
 This integration sends Azure Managed Prometheus alerts to Robusta. To configure it:
 
-1. Login to the Robusta UI and navigate to the ``Settings`` > ``Advanced`` tab.
+1. Login to the Robusta UI and navigate to the ``Settings`` > ``Robusta Classic`` tab.
 2. In the Azure Webhook section click ``Generate URL`` and save the generated url.
 3. Login to the Microsoft Azure Portal, go to ``Alerts`` > ``Action groups``
 4. Create a new action group, or edit an existing one.

@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts, generated under **Settings → API Keys → New API Key**.
 * An AIOps-enabled PagerDuty plan with admin access to Event Orchestration.
 
@@ -37,4 +37,4 @@ Configure PagerDuty
 Verify
 ------
 
-Trigger a test alert in PagerDuty. It should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Trigger a test alert in PagerDuty. It should appear on the **Incoming events** page and on the Robusta timeline.

@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * Opsgenie admin access.
 
@@ -36,4 +36,4 @@ Configure Opsgenie
 Verify
 ------
 
-Create a test alert in Opsgenie. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Create a test alert in Opsgenie. The event should appear on the **Incoming events** page and on the Robusta timeline.
