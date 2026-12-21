@@ -118,23 +118,7 @@ An API key is treated as an external caller and can only reach the cross-cluster
 
 Calls run with the RBAC of the user who created the API key, not as an account-wide superuser: a key only reaches the clusters and namespaces its owner can already access. Deleting or demoting that user's access also narrows what the key can do.
 
-The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance, and whether a cluster serves a tool depends on its Holmes version and that tool's parameters. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, gives the rule for which clusters serve a tool, and explains why a cluster or tool might be missing.
-
-.. _holmes-platform-mcp-toolset:
-
-Holmes' own connection
-^^^^^^^^^^^^^^^^^^^^^^^
-
-Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, which turns on by itself from Holmes 0.31.0 whenever Holmes is connected to the Robusta platform. The toolset carries the Slack, Teams and incident-triage tools, the cross-cluster ``remote_*`` tools and, from Holmes 0.36.0, Holmes' lookups of past issues, configuration changes and resource recommendations. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
-
-Turning the toolset off removes all of these tools from Holmes. To turn it off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level), and remove the setting to turn it back on:
-
-.. code-block:: yaml
-
-    holmes:
-      toolsets:
-        robusta_platform_mcp:
-          enabled: false
+The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, gives the rule for which clusters serve a tool, and explains why a cluster or tool might be missing.
 
 Rate limits and errors
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -155,6 +139,22 @@ Rate limits and errors
    * - 500
      - Internal Server Error
      - Unhandled error while processing the request.
+
+.. _holmes-platform-mcp-toolset:
+
+Holmes' own connection
+^^^^^^^^^^^^^^^^^^^^^^^
+
+From Holmes 0.31.0, a Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, which turns on by itself. The toolset carries the Slack, Teams and incident-triage tools, the cross-cluster ``remote_*`` tools and, from Holmes 0.36.0, the past-issue, configuration-change and resource-recommendation lookups. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
+
+Turning the toolset off removes all of these tools from Holmes. To turn it off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level), and remove the setting to turn it back on:
+
+.. code-block:: yaml
+
+    holmes:
+      toolsets:
+        robusta_platform_mcp:
+          enabled: false
 
 See Also
 --------
