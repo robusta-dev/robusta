@@ -60,10 +60,17 @@ jobs:
         run: |
           kubectl config get-contexts
 
+      - name: Install Poetry
+        run: |
+          python -m venv "$RUNNER_TEMP/poetry"
+          "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
+          mkdir "$RUNNER_TEMP/poetry-bin"
+          ln -s "$RUNNER_TEMP/poetry/bin/poetry" "$RUNNER_TEMP/poetry-bin/poetry"
+          echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
+
       # install robusta so that we can run tests on it
       - name: Install Robusta
         run: |
-          curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
           poetry config virtualenvs.create false
           poetry install --extras "all"
           # Install tabulate version that fixes column width wrapping. Cannot be added to pypi as a git dependency, so adding it here
@@ -76,8 +83,14 @@ jobs:
           echo /tmp/robusta-cli/bin >> $GITHUB_PATH
 
       # build robusta docker images for tests which run in-cluster on KIND
-      - run: |-
-          curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
+      # keep in sync with release.yaml
+      - name: Install skaffold
+        env:
+          SKAFFOLD_VERSION: v2.25.0
+          SKAFFOLD_SHA256: 42b9e2e3246c19b78fcc53dd60cc7ded1da8704293886b909a2a02b9bef34d20
+        run: |-
+          curl -fLo skaffold "https://storage.googleapis.com/skaffold/releases/$SKAFFOLD_VERSION/skaffold-linux-amd64"
+          echo "$SKAFFOLD_SHA256  skaffold" | sha256sum -c -
           chmod a+x skaffold
       - name: Cache skaffold image builds & config
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
