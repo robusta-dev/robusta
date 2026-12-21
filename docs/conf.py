@@ -316,6 +316,7 @@ html_theme_options = {
     "repo_url": "https://github.com/robusta-dev/holmesGPT",
     "repo_name": "HolmesGPT",
     "repo_type": "github",
+    # Only switches the edit link on; set_edit_url below replaces the link it builds.
     "edit_uri": "tree/master/docs",
     "palette": [
         {
@@ -397,8 +398,13 @@ EDIT_URL_BASE = "https://github.com/robusta-dev/robusta/blob/master/docs"
 def set_edit_url(app, pagename, templatename, context, doctree):
     # The theme builds "Edit this page" from repo_url, which names HolmesGPT; the page sources live in this repo.
     page = context.get("page")
-    if page and page.get("edit_url"):
+    if not page or not page.get("edit_url"):
+        return
+    if pagename in app.env.found_docs:
         page["edit_url"] = f"{EDIT_URL_BASE}/{app.env.doc2path(pagename, False)}"
+    else:
+        # Generated pages (the index, module source) have no source file to edit.
+        del page["edit_url"]
 
 
 def setup(app):

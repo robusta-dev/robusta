@@ -8,7 +8,7 @@ Jira
 
    HolmesGPT triages your alerts instead of just forwarding them. Sinks are deterministic: they send every notification, unchanged, to a fixed destination, leaving you to read and prioritize each one yourself.
 
-   HolmesGPT instead uses AI to investigate each alert, surface the likely root cause, and escalate only what needs attention — so you get fewer, more actionable notifications. Set this up with `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ for alerts, or `Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>`_ for custom events.
+   HolmesGPT instead uses AI to investigate each alert, surface the likely root cause, and escalate only what needs attention — so you get fewer, more actionable notifications. Set this up with :robusta-url:`Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>` for alerts, or :robusta-url:`Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>` for custom events.
 
 
 Robusta can automatically open and (optionally) resolve Jira tickets, based on issues in your Kubernetes cluster.

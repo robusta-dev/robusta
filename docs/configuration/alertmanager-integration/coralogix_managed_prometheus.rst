@@ -25,7 +25,7 @@ Common Configuration (for both webhooks)
     https://api.robusta.dev/integrations/generic/alertmanager
 
 3. Select the Post Method.
-4. In the Edit headers replace it with the following, where ``<TOKEN>`` is ``<ACCOUNT_ID> <SIGNING_KEY>``:
+4. In the Edit headers replace it with the following, where ``<TOKEN>`` is ``<ACCOUNT_ID> <API_KEY>``: your account ID from **Settings → Workspace** in the Robusta UI, and an API key you create under **Settings → API Keys** with **Alerts: Write** permissions:
 
 .. code-block:: json
 
@@ -116,10 +116,10 @@ Resolved Alerts Webhook
 
 .. note::
    Make sure to update the ``cluster_name`` value in both webhook bodies to match your cluster name. Both "cluster" or "cluster_name" labels are also supported.
-   To send more alert fields, add them to ``labels``. For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
+   To send more alert fields, add them to ``labels``. To show the alert's description in Robusta, set ``"annotations": {"description": "$ALERT_DESCRIPTION"}``, but only for alerts whose descriptions have none of the characters in the warning below. For more parameters, see `Coralogix alert webhooks documentation <https://coralogix.com/docs/alert-webhooks/#custom-alert-webhooks>`_.
 
 .. warning::
-   Coralogix does not document escaping ``$`` parameters in the body. If an alert name or another parameter value contains a double quote, a backslash or a line break, the body can be invalid JSON, and Robusta rejects it. Keep these characters out of the names of alerts you send to Robusta.
+   Coralogix does not document escaping ``$`` parameters in the body. If a parameter value, such as an alert name, contains a double quote, a backslash or a line break, the body can be invalid JSON, and Robusta rejects it. Keep these characters out of the values your body sends.
 
 
 Configure Metric Querying
