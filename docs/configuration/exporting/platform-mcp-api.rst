@@ -118,7 +118,20 @@ An API key is treated as an external caller and can only reach the cross-cluster
 
 Calls run with the RBAC of the user who created the API key, not as an account-wide superuser: a key only reaches the clusters and namespaces its owner can already access. Deleting or demoting that user's access also narrows what the key can do.
 
-The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance, and a cluster only appears when it runs the same Holmes version as the others. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, and explains why a cluster or tool might be missing.
+The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance, and whether a cluster serves a tool depends on its Holmes version and that tool's parameters. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, gives the rule for which clusters serve a tool, and explains why a cluster or tool might be missing.
+
+.. _holmes-platform-mcp-toolset:
+
+Holmes' own connection
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, for tools such as the Slack, Teams and incident-triage tools above. The toolset turns on by itself whenever Holmes is connected to the Robusta platform. It needs no API key and does not depend on **Robusta MCP Server Enabled**. To turn it off, set this in Holmes' Helm values (under ``holmes:`` in the Robusta Helm chart):
+
+.. code-block:: yaml
+
+    toolsets:
+      robusta_platform_mcp:
+        enabled: false
 
 Rate limits and errors
 ^^^^^^^^^^^^^^^^^^^^^^^
