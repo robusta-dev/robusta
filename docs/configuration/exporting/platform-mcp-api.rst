@@ -125,13 +125,14 @@ The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with 
 Holmes' own connection
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, for tools such as the Slack, Teams and incident-triage tools above. The toolset turns on by itself whenever Holmes is connected to the Robusta platform. It needs no API key and does not depend on **Robusta MCP Server Enabled**. To turn it off, set this in Holmes' Helm values (under ``holmes:`` in the Robusta Helm chart):
+Holmes connected to your Robusta account uses this endpoint itself, through its built-in ``robusta_platform_mcp`` toolset, for tools such as the Slack, Teams and incident-triage tools above. From Holmes 0.31.0, the toolset turns on by itself whenever Holmes is connected to the Robusta platform. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations** (see :ref:`Enabling external access <platform-mcp-api>`). If Holmes reports the toolset as failed, Holmes could not reach this endpoint or sign in to it: check that Holmes is connected to your Robusta account and can reach ``api.robusta.dev``. Turning it off removes these tools from Holmes, its cross-cluster tools included. To turn it off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level):
 
 .. code-block:: yaml
 
-    toolsets:
-      robusta_platform_mcp:
-        enabled: false
+    holmes:
+      toolsets:
+        robusta_platform_mcp:
+          enabled: false
 
 Rate limits and errors
 ^^^^^^^^^^^^^^^^^^^^^^^
