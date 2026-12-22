@@ -1,5 +1,7 @@
 #!/bin/bash
 
+IMAGE=us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli:1.3
+
 function cleanup() {
     tput cnorm
 }
@@ -22,9 +24,9 @@ spinner()
     printf "\b\b\b\b\n"
 }
 
-if [[ "$(docker images -q  us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli 2> /dev/null)" == "" ]]; then
+if [[ "$(docker images -q  "$IMAGE" 2> /dev/null)" == "" ]]; then
   echo 'Please wait'
-  docker pull us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli > /dev/null 2>&1 & spinner
+  docker pull "$IMAGE" > /dev/null 2>&1 & spinner
 fi
 
 COMMANDS=$@
@@ -33,10 +35,8 @@ if [[ -z "$COMMANDS" ]]; then
 fi
 
 if [[ "upgrade-cli" == "$COMMANDS" ]]; then
-  docker pull us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli > /dev/null 2>&1 & spinner
-  echo 'Upgrade complete'
-  docker run -it --rm --net host -v ~/.aws:/root/.aws -v ~/.config/gcloud:/root/.config/gcloud -v ${PWD}:/workingdir -w=/workingdir -v ~/.kube:/root/.kube us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli version
+  echo "This script runs $IMAGE. To upgrade, download the script again from https://docs.robusta.dev/master/_static/robusta"
   exit 0
 fi
 
-docker run -it --rm --net host -v ~/.aws:/root/.aws -v ~/.config/gcloud:/root/.config/gcloud -v ${PWD}:/workingdir -w=/workingdir -v ~/.kube:/root/.kube us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-cli $COMMANDS
+docker run -it --rm --net host -v ~/.aws:/root/.aws -v ~/.config/gcloud:/root/.config/gcloud -v ${PWD}:/workingdir -w=/workingdir -v ~/.kube:/root/.kube "$IMAGE" $COMMANDS

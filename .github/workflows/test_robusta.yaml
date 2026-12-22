@@ -83,7 +83,6 @@ jobs:
           echo /tmp/robusta-cli/bin >> $GITHUB_PATH
 
       # build robusta docker images for tests which run in-cluster on KIND
-      # keep in sync with release.yaml
       - name: Install skaffold
         env:
           SKAFFOLD_VERSION: v2.25.0

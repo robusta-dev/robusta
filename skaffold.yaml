@@ -49,10 +49,3 @@ profiles:
         context: .
         custom:
           buildCommand: ./build_with_arm.sh
-- name: release
-  build:
-    artifacts:
-      - image: us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta-runner
-        context: .
-        custom:
-          buildCommand: ./build_release.sh
