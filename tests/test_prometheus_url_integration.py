@@ -68,10 +68,14 @@ class LocalPrometheusServer:
         self.server.server_close()
 
 
-def test_prometheus_url_with_trailing_slash_queries_without_double_slash(monkeypatch):
+def test_prometheus_url_with_trailing_slash_queries_without_double_slash(monkeypatch, tmp_path):
     # Synthetic values only; this test never contacts a cluster or an external service.
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    # Requests would otherwise use a host netrc entry for 127.0.0.1 and replace the synthetic bearer auth.
+    netrc_file = tmp_path / "netrc"
+    netrc_file.write_text("")
+    monkeypatch.setenv("NETRC", str(netrc_file))
     # Isolate provider selection from the host environment; these constants are read at import time.
     monkeypatch.setattr(prometheus_utils, "CORALOGIX_PROMETHEUS_TOKEN", None)
     monkeypatch.setattr(prometheus_utils, "AWS_REGION", None)
