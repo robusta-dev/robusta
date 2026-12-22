@@ -123,7 +123,6 @@ jobs:
       - name: Prepare pypi dist
         run: |
           poetry config virtualenvs.create false
-          poetry install --extras "all"
           poetry build
           python3 scripts/check_package_files.py --strip src/ dist/*
 
