@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from robusta.core.model.base_params import PrometheusParams
+from robusta.integrations.prometheus import utils as prometheus_utils
 from robusta.integrations.prometheus.utils import get_prometheus_connect
 
 
@@ -71,6 +72,12 @@ def test_prometheus_url_with_trailing_slash_queries_without_double_slash(monkeyp
     # Synthetic values only; this test never contacts a cluster or an external service.
     monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    # Isolate provider selection from the host environment; these constants are read at import time.
+    monkeypatch.setattr(prometheus_utils, "CORALOGIX_PROMETHEUS_TOKEN", None)
+    monkeypatch.setattr(prometheus_utils, "AWS_REGION", None)
+    monkeypatch.setattr(prometheus_utils, "VICTORIA_METRICS_CONFIGURED", False)
+    monkeypatch.delenv("AZURE_USE_MANAGED_ID", raising=False)
+    monkeypatch.delenv("AZURE_CLIENT_SECRET", raising=False)
     with LocalPrometheusServer(expected_path="/prometheus/api/v1/query") as server:
         params = PrometheusParams(
             **{
