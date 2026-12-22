@@ -145,7 +145,7 @@ Rate limits and errors
 Holmes' own connection
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-From Holmes 0.31.0, Holmes connected to the Robusta platform uses this endpoint through its built-in ``robusta_platform_mcp`` toolset, which turns on with no configuration. The toolset carries the Slack, Teams, incident and triage tools, from Holmes 0.33.0 the cross-cluster tools, and from Holmes 0.36.0 the past-issue, configuration-change and resource-recommendation lookups. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
+From Holmes 0.31.0, Holmes connected to the Robusta platform uses this endpoint through its built-in ``robusta_platform_mcp`` toolset, which turns on with no configuration. The toolset carries Holmes' platform tools, such as those for Slack, Teams, incidents and alert triage, and, from Holmes 0.33.0, the cross-cluster tools. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
 
 Turning the toolset off removes these tools from Holmes. To turn it off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level), and remove the setting to turn it back on:
 
