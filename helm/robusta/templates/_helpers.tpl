@@ -256,7 +256,7 @@ Where each integration configured in the values lives, one per line: namespace=N
 {{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url .Values.globalConfig.grafana_url -}}
 {{- range .Values.playbookRepos }}{{- $urls = append $urls .url }}{{- end -}}
 {{- range .Values.sinksConfig }}
-{{- $urls = append $urls (dig "kafka_sink" "kafka_url" "" .) }}
+{{- $urls = concat $urls (dig "kafka_sink" "kafka_url" "" . | splitList ",") }}
 {{- $urls = append $urls (dig "robusta_sink" "token" "" . | b64dec | fromJson | dig "store_url" "") }}
 {{- end -}}
 {{- range .Values.runner.additional_env_vars }}
@@ -264,7 +264,7 @@ Where each integration configured in the values lives, one per line: namespace=N
 {{- end -}}
 {{- range compact $urls }}
 {{- $defaultPort := ternary "22" (ternary "80" "443" (regexMatch "^(http|ws)://" .)) (regexMatch "^(git@|ssh://)" .) -}}
-{{- $address := regexReplaceAll "^([a-z+]+://)?([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
+{{- $address := regexReplaceAll "^([a-z+]+://)?([^/@]*@)?" (trim .) "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+(/|$))?" | trimSuffix "/" -}}
 {{- if regexMatch "^[^.]+\\.[^.]+\\.svc([.:]|$)" $address }}
 {{- printf "namespace=%s\n" (index (splitList "." $address) 1) }}
 {{- else if $address }}
@@ -286,7 +286,7 @@ Peers the strict runner NetworkPolicy allows: the release namespace, namespaces 
 {{- range $namespaces | compact | uniq }}
 - namespaceSelector:
     matchLabels:
-      kubernetes.io/metadata.name: {{ . }}
+      kubernetes.io/metadata.name: {{ . | quote }}
 {{- end }}
 {{- range .Values.runner.networkPolicy.allowedCidrs }}
 - ipBlock:

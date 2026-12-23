@@ -169,7 +169,7 @@ A non-zero HTTP code (including ``401``/``404``) confirms TCP + TLS reach the ho
 Runner Network Policy
 ----------------------------------------
 
-A Kubernetes NetworkPolicy is a firewall for pods: once a pod is selected by a policy, only the connections the policy allows are let through. Policies are enforced by the cluster's network plugin (Calico, Cilium, GKE Dataplane V2, OpenShift, AWS VPC CNI with policies enabled); without one they have no effect. Policies are additive: a pod can reach whatever any policy selecting it allows, so this policy neither overrides nor loosens other policies that select the runner.
+A Kubernetes NetworkPolicy is a firewall for pods: once a pod is selected by a policy, only the connections the policy allows are let through. Policies are enforced by the cluster's network plugin (Calico, Cilium, GKE Dataplane V2, OpenShift, AWS VPC CNI with policies enabled); without one they have no effect. Policies are additive: a pod can reach whatever any policy selecting it allows, so this policy does not change other policies that select the runner, but what it allows is added to what they allow.
 
 The chart can create a NetworkPolicy for the runner in two levels:
 
@@ -267,7 +267,7 @@ Connections to review before enabling the strict level:
      - Allowed, ports 25, 465 and 587 with a mail sink, and the SSH port of each repository
    * - Outbound
      - Prometheus, Alertmanager, VictoriaMetrics or HolmesGPT in another namespace found by discovery, without a URL in the Helm values
-     - ``extraEgress`` (example above), or set the URL in ``globalConfig``
+     - ``extraEgress`` (example above), or for Prometheus and Alertmanager set the URL in ``globalConfig``
    * - Outbound
      - Cloud metadata endpoint for managed identity (``169.254.169.254``, port 80), e.g. Azure Managed Prometheus
      - ``allowedCidrs``
