@@ -73,4 +73,4 @@ Add ``robusta`` to the ``contact_groups`` you want to forward.
 Verify
 ------
 
-Acknowledge a test problem to fire a notification. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Acknowledge a test problem to fire a notification. The event should appear on the **Incoming events** page and on the Robusta timeline.

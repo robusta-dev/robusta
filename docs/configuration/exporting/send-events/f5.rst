@@ -35,7 +35,7 @@ Configure F5 Distributed Cloud
 Verify
 ------
 
-Use **Send Test Alert** on the alert receiver (available from the receiver's action menu). The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use **Send Test Alert** on the alert receiver (available from the receiver's action menu). The event should appear on the **Incoming events** page and on the Robusta timeline.
 
 Notes
 -----

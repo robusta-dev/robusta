@@ -37,4 +37,4 @@ Splunk's built-in **Webhook** alert action does not let you set custom headers, 
 Verify
 ------
 
-Trigger the saved search manually. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Trigger the saved search manually. The event should appear on the **Incoming events** page and on the Robusta timeline.

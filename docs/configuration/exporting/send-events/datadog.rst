@@ -63,7 +63,7 @@ Configure Datadog
 Verify
 ------
 
-Trigger a test alert from a Datadog monitor. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Trigger a test alert from a Datadog monitor. The event should appear on the **Incoming events** page and on the Robusta timeline.
 
 Optional: alert names
 ---------------------

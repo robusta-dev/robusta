@@ -36,4 +36,4 @@ Configure Opsgenie
 Verify
 ------
 
-Create a test alert in Opsgenie. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Create a test alert in Opsgenie. The event should appear on the **Incoming events** page and on the Robusta timeline.

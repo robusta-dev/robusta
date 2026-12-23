@@ -39,4 +39,4 @@ The ``token`` query parameter is accepted as an alternative to the ``Authorizati
 Verify
 ------
 
-Use **Send test notification** on the channel. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use **Send test notification** on the channel. The event should appear on the **Incoming events** page and on the Robusta timeline.

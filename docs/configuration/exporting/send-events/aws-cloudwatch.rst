@@ -63,4 +63,4 @@ Alternatively, if you already use **Amazon EventBridge → API destination**, po
 Verify
 ------
 
-Use the **Test alarm** action in CloudWatch. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use the **Test alarm** action in CloudWatch. The event should appear on the **Incoming events** page and on the Robusta timeline.

@@ -37,4 +37,4 @@ Configure Dynatrace
 Verify
 ------
 
-Use the **Send test notification** button. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use the **Send test notification** button. The event should appear on the **Incoming events** page and on the Robusta timeline.

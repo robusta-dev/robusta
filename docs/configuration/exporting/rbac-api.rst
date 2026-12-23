@@ -21,7 +21,7 @@ Prerequisites
 Before using the RBAC API, you need:
 
 
-   Create at: https://platform.robusta.dev/settings#api-keys
+   Create at: https://platform.robusta.dev/settings/api-keys
 
    * **RBAC: READ** — required for ``GET``
    * **RBAC: WRITE** — required for ``POST`` and ``DELETE``

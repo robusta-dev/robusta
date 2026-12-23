@@ -37,4 +37,4 @@ Configure Grafana
 Verify
 ------
 
-Use Grafana's **Test** button on the contact point. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use Grafana's **Test** button on the contact point. The event should appear on the **Incoming events** page and on the Robusta timeline.

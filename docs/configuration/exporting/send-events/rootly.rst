@@ -36,4 +36,4 @@ Rootly sends a fixed JSON envelope; no body template is required. The relay extr
 Verify
 ------
 
-Trigger a test alert in Rootly (or wait for the next real alert). The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Trigger a test alert in Rootly (or wait for the next real alert). The event should appear on the **Incoming events** page and on the Robusta timeline.
