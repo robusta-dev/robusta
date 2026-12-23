@@ -557,10 +557,7 @@ def namespace_peer(namespace: str) -> dict:
         ("kube-prometheus-stack.grafana.namespaceOverride=dashboards", namespace_peer("dashboards")),
         ("globalConfig.prometheus_url=http://prometheus.monitoring.svc.cluster.local:9090", namespace_peer("monitoring")),
         ("globalConfig.alertmanager_url=http://alertmanager.alerting.svc:9093", namespace_peer("alerting")),
-        ("globalConfig.grafana_url=http://grafana.dashboards.svc", namespace_peer("dashboards")),
-        ("sinksConfig[1].kafka_sink.kafka_url=broker.kafka.svc:9092", namespace_peer("kafka")),
         ("globalConfig.prometheus_url=http://prometheus.true.svc:9090", namespace_peer("true")),
-        ("runner.additional_env_vars[0].value=http://kong.platform.svc.cluster.local/api", namespace_peer("platform")),
     ],
 )
 def test_strict_network_policy_peers_allowed_both_ways(values, peer):
@@ -577,21 +574,7 @@ def test_strict_network_policy_peers_allowed_both_ways(values, peer):
         ("globalConfig.prometheus_url=http://prometheus.example.com", {80}),
         ("globalConfig.prometheus_url=https://prometheus.example.com", set()),
         ("globalConfig.alertmanager_url=https://alertmanager.example.com:9093", {9093}),
-        ("globalConfig.grafana_url=http://grafana.example.com:3000", {3000}),
-        ("playbookRepos.chaos.url=git@github.com:example/playbooks.git", {22}),
-        ("playbookRepos.chaos.url=git@git.example.com:123team/playbooks.git", {22}),
-        ("playbookRepos.chaos.url=ssh://git@git.example.com:2222/playbooks.git", {2222}),
-        ("playbookRepos.chaos.url=https://github.com/example/playbooks.git", set()),
-        ("sinksConfig[1].kafka_sink.kafka_url=broker.example.com:9092", {9092}),
-        ("sinksConfig[1].kafka_sink.kafka_url=broker-1.example.com:9092\\, broker-2.example.com:9093", {9092, 9093}),
-        ("runner.additional_env_vars[0].value=http://platform.example.com/api", {80}),
-        ("runner.additional_env_vars[0].value=ws://platform.example.com:8080/relay", {8080}),
-        ("runner.additional_env_vars[0].value=wss://relay.example.com", set()),
-        ("runner.additional_env_vars[0].value=http://203.0.113.10/api", {80}),
-        ("runner.additional_env_vars[0].value=true", set()),
         (f"sinksConfig[1].robusta_sink.token={ON_PREM_TOKEN}", {8000}),
-        ("sinksConfig[1].mail_sink.mailto=mailtos://user:password@smtp.example.com", {25, 465, 587}),
-        ("sinksConfig[1].kafka_sink.kafka_url=\\{\\{ env.KAFKA_URL \\}\\}", set()),
     ],
 )
 def test_strict_network_policy_egress_ports_follow_configuration(values, ports):

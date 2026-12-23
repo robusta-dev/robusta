@@ -4,9 +4,6 @@
 {{- range regexFindAll "port=[0-9]+" (include "robusta.runnerConfiguredEndpoints" .) -1 }}
 {{- $configuredPorts = append $configuredPorts (trimPrefix "port=" .) }}
 {{- end }}
-{{- range .Values.sinksConfig }}
-{{- if .mail_sink }}{{- $configuredPorts = concat $configuredPorts (list "25" "465" "587") }}{{- end }}
-{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
