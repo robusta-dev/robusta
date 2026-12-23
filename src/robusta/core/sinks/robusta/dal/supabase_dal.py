@@ -42,6 +42,7 @@ from robusta.core.reporting.base import Finding
 from robusta.core.reporting.blocks import EventsBlock, EventsRef, ScanReportBlock, ScanReportRow
 from robusta.core.reporting.consts import EnrichmentAnnotation, ScanState, ScanType
 from robusta.core.sinks.robusta.dal.model_conversion import ModelConversion
+from robusta.core.sinks.robusta.dal.table_store import INVENTORY_COLUMNS, TableStore
 from robusta.core.sinks.robusta.rrm.account_resource_fetcher import AccountResourceFetcher
 from robusta.core.sinks.robusta.rrm.types import (
     AccountResource,
@@ -59,6 +60,8 @@ NAMESPACES_TABLE = "Namespaces"
 UPDATE_CLUSTER_NODE_COUNT = "agent_update_cluster_node_count_v1"
 ACCOUNT_RESOURCE_TABLE = "AccountResource"
 OPENSHIFT_GROUPS_TABLE = "OpenshiftGroups"
+STORE_FUNCTION_NOT_FOUND = "PGRST202"
+INVENTORY_BATCH_SIZE = 1000
 
 
 logging.info("Patching supabase_request_builder.pre_select")
@@ -200,6 +203,7 @@ class SupabaseDal(AccountResourceFetcher):
         self.key = key
         self.account_id = account_id
         self.cluster = cluster_name
+        self.__table_store: Optional[TableStore] = None
         options = ClientOptions(postgrest_client_timeout=SUPABASE_TIMEOUT_SECONDS, auto_refresh_token=True)
         self.email = email
         self.password = password
@@ -340,11 +344,27 @@ class SupabaseDal(AccountResourceFetcher):
         db_sr["cluster_id"] = self.cluster
         return db_sr
 
-    def __rpc(self, function: str, **params) -> None:
-        self.client.rpc(function, {"_cluster": self.cluster, **params}).execute()
+    def __call_store(self, function: str, params: Dict[str, Any]) -> Any:
+        if self.__table_store is None:
+            try:
+                return self.client.rpc(function, params).execute().data
+            except PostgrestAPIError as error:
+                if error.code != STORE_FUNCTION_NOT_FOUND:
+                    raise
+                logging.info("Store functions are not available, using tables")
+                self.__table_store = TableStore(self.client, self.account_id, self.user_id)
+        return getattr(self.__table_store, function)(**params)
+
+    def __rpc(self, function: str, **params) -> Any:
+        return self.__call_store(function, {"_cluster": self.cluster, **params})
 
     def __upsert_inventory(self, table: str, rows: List[Dict[Any, Any]], full_sync: bool) -> None:
-        self.__rpc("agent_upsert_inventory_v1", _table=table, _rows=rows, _full_sync=full_sync)
+        for batch_start in range(0, len(rows), INVENTORY_BATCH_SIZE):
+            batch = rows[batch_start : batch_start + INVENTORY_BATCH_SIZE]
+            self.__rpc("agent_upsert_inventory_v1", _table=table, _rows=batch)
+        if full_sync and table != OPENSHIFT_GROUPS_TABLE:
+            keys = [row[INVENTORY_COLUMNS[table][1]] for row in rows]
+            self.__rpc("agent_prune_inventory_v1", _table=table, _keys=keys)
 
     def set_scan_state(self, scan_id: str, state: ScanState, metadata: dict) -> None:
         try:
@@ -467,7 +487,7 @@ class SupabaseDal(AccountResourceFetcher):
 
     def has_cluster_findings(self) -> bool:
         try:
-            return self.client.rpc("agent_cluster_has_findings_v1", {"_cluster": self.cluster}).execute().data
+            return self.__rpc("agent_cluster_has_findings_v1")
         except Exception as e:
             logging.error(f"Failed to check cluster issues: {e}")
             raise
@@ -823,5 +843,5 @@ class SupabaseDal(AccountResourceFetcher):
     
     def create_session_token(self) -> str:
         token = str(uuid4())
-        self.client.rpc("agent_create_session_token_v1", {"_token": token}).execute()
+        self.__call_store("agent_create_session_token_v1", {"_token": token})
         return token
