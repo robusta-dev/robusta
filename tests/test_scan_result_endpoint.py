@@ -7,7 +7,8 @@ from robusta.runner.web import Web, app
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr("robusta.runner.web.RUNNER_API_AUTH_ENABLED", False)
     Web.event_handler = MagicMock()
     Web.event_handler.run_external_action.return_value = {"success": True}
     Web.loader = MagicMock()

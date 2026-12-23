@@ -68,6 +68,7 @@ spec:
                 {{- end }}
                 {{ $krr.krrArgs }}
             env:
+            {{- include "robusta.apiAuthEnv" . | nindent 12 }}
             {{- if .Values.global.enableJsonLogsFormat }}
             - name: ENABLE_JSON_LOGS_FORMAT
               value: "true"
