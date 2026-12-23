@@ -565,3 +565,22 @@ def test_holmes_robusta_config_checksum_keeps_user_pod_annotations():
     annotations = holmes_pod_annotations(["--set", "holmes.podAnnotations.team=sre"])
     assert annotations["team"] == "sre"
     assert "checksum/robusta-config" in annotations
+
+
+@pytest.mark.parametrize(
+    "values, change",
+    [
+        # The Holmes-only config ignores globalConfig.cluster_name.
+        ("globalConfig.cluster_name=other", "clusterName=renamed"),
+        # The Holmes-only config keeps sinksConfig when slackApiKey is set.
+        ("slackApiKey=key,slackChannel=channel", "sinksConfig[0].robusta_sink.token=rotated"),
+    ],
+)
+def test_holmes_only_rolls_when_its_robusta_config_changes(values, change):
+    args = ["--set", "runner.enabled=false", "--set", values]
+    assert robusta_config_checksum(args) != robusta_config_checksum(args + ["--set", change])
+
+
+@pytest.mark.parametrize("ignored_value", ["slackApiKey=key", "playbooks[0].name=old"])
+def test_holmes_only_renders_with_values_it_ignores(ignored_value):
+    assert robusta_config_checksum(["--set", "runner.enabled=false", "--set", ignored_value])

@@ -4,7 +4,10 @@ Rolls the Holmes pod when the cluster name or Robusta UI token in robusta-playbo
 It reaches the subchart only because Helm hands the subchart this same values map and renders templates deepest path first, so this file must stay deeper than charts/holmes/templates/holmes.yaml. Helm documents neither behavior; tests/test_helm_chart.py fails if the annotation stops reaching the pod.
 */ -}}
 {{- if .Values.enableHolmesGPT }}
-{{- $config := include "robusta.configfile" . | fromYaml }}
+{{- $config := include "robusta.activeConfigfile" . | fromYaml }}
+{{- with $config.Error }}
+{{- fail (printf "the rendered Robusta config is not valid YAML: %s" .) }}
+{{- end }}
 {{- $tokens := list }}
 {{- range $config.sinks_config }}
 {{- with .robusta_sink }}
