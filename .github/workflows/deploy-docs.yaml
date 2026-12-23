@@ -58,7 +58,7 @@ jobs:
       run: |
         sudo apt-get install graphviz pandoc
         poetry config virtualenvs.create false
-        poetry install --extras=all
+        poetry install --extras=all --with docs
         pip install --require-hashes --only-binary :all: -r .github/docs-requirements.txt
 
     # see https://stackoverflow.com/a/58034787/495995 for an explanation on ${GITHUB_REF##*/}

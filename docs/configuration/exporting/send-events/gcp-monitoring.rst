@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * A GCP project with the ``Monitoring Notification Channel Editor`` role.
 
@@ -39,4 +39,4 @@ The ``token`` query parameter is accepted as an alternative to the ``Authorizati
 Verify
 ------
 
-Use **Send test notification** on the channel. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use **Send test notification** on the channel. The event should appear on the **Incoming events** page and on the Robusta timeline.

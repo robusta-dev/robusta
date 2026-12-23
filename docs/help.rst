@@ -57,7 +57,7 @@ Problems when running ``helm install`` command or installing via GitOps.
 
 .. details:: at least one sink must be defined
 
-   Verify ``sinksConfig`` is defined in your Robusta values file, with at least one sink like Slack, Teams or Robusta UI ("robusta_sink"). If it's your first time installing, the fastest solution is to start configue creation from scratch.
+   Verify ``sinksConfig`` is defined in your Robusta values file, with at least one sink like Slack, Teams or Robusta UI ("robusta_sink"). If it's your first time installing, the fastest solution is to start configuration from scratch.
 
    .. code-block:: bash
 
