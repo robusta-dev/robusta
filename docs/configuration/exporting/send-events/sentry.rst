@@ -22,7 +22,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts, generated
   under **Settings → API Keys → New API Key**.
 * Sentry **Owner** or **Manager** role on the org (lower roles can't
@@ -186,8 +186,8 @@ Then:
 
 1. Open the integration's **Dashboard** tab in Sentry — each POST
    should show HTTP **200** from Robusta.
-2. Open **Settings → Delivery Log** in the Robusta UI — the event
-   should appear with ``parse_status=parsed``.
+2. Open **Incoming events** in the Robusta UI sidebar — the event
+   should appear with **Parse status** ``parsed``.
 3. Open the Robusta timeline — the Sentry-sourced row should land
    within a few seconds.
 
@@ -218,7 +218,7 @@ Common responses and what they mean:
    * - **200**
      - Robusta accepted the event.
      - If you don't see it on the timeline shortly after, check the
-       Robusta **Delivery Log** for parse failures.
+       Robusta **Incoming events** page for parse failures.
    * - **400**
      - Missing or invalid query parameter.
      - Re-check ``account_id``, ``origin=sentry``, and ``type=alert``
@@ -235,7 +235,7 @@ Common responses and what they mean:
        ``error`` webhook event.
    * - **5xx**
      - Robusta-side failure.
-     - Open the Robusta **Delivery Log** for the event id Sentry
+     - Open the Robusta **Incoming events** page for the event id Sentry
        displays in the response body; if it isn't there, contact
        Robusta support with the request id from the Sentry dashboard.
 
@@ -249,7 +249,6 @@ triggered an event:
   rule in your project lists Robusta as one of its actions.
 
 If the dashboard shows **200 responses but nothing appears in the
-Robusta timeline**, open the Robusta **Delivery Log** and look for
-rows with ``origin=sentry`` and ``parse_status=failed`` — the
-``parser_error`` column tells you which field the parser couldn't
-read.
+Robusta timeline**, open the Robusta **Incoming events** page and look for
+rows whose **Origin** is ``sentry`` and **Parse status** is ``failed`` —
+the **Errors** column tells you which field the parser couldn't read.

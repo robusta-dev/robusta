@@ -10,7 +10,7 @@ MS Teams
 
    - **Chat** — ``@mention`` the bot in any channel to investigate issues on demand; it replies in the thread.
    - **Alerts** — let `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ automatically investigate incoming alerts and post the findings to MS Teams.
-   - **Custom events** — use :ref:`Triggered Workflows <defining-playbooks>` to react to arbitrary events and notify MS Teams.
+   - **Custom events** — use `Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>`_ to react to arbitrary events and notify MS Teams.
 
    These are separate flows that share the same bot: chat is interactive, while Alerts Triage and Triggered Workflows run automatically.
 
@@ -33,7 +33,6 @@ Configuring the MS Teams sink
         - ms_teams_sink:
             name: main_ms_teams_sink
             webhook_url: teams-incoming-webhook  # see instructions below
-            webhook_override: DYNAMIC MS TEAMS WEBHOOK URL OVERRIDE (Optional)
 
 Then do a :ref:`Helm Upgrade <Simple Upgrade>`.
 
@@ -55,41 +54,28 @@ Obtaining a webhook URL
     :align: center
 
 
-Dynamically Route MS Teams Alerts
+Sending Alerts to Several Channels
 -------------------------------------------------------------------
 
-You can set the MS Teams webhook url value dynamically, based on the value of a specific ``annotation`` and environmental variable passed to runner.
-
-This can be done using the optional ``webhook_override`` sink parameter.
-
-As for now, the ``webhook_override`` parameter supports retrieving values specifically from annotations. You can specify an annotation key to retrieve the MS Teams webhook URL using the format ``annotations.<annotation_key>``. For example, if you use ``annotations.ms-team-alerts-sink``, the webhook URL will be taken from an annotation with the key ``ms-team-alerts-sink``.
-
-If the specified annotation does not exist, the default webhook URL from the ``webhook_url`` parameter will be used. If the annotation exists but does not contain a URL, the system will look for an environmental variable with the name matching the ``annotation`` value.
+Each MS Teams sink posts to one channel, the one its ``webhook_url`` belongs to. To send alerts to different
+channels, define one sink per channel and give each a ``scope``, as described in :ref:`sink-scope-matching`.
+Below, alerts from the ``payments`` namespace go to one channel and all other alerts go to another:
 
 .. code-block:: yaml
 
-     sinksConfig:
-     # MS Teams integration params
+    sinksConfig:
+    - ms_teams_sink:
+        name: payments_ms_teams_sink
+        webhook_url: payments-channel-webhook
+        scope:
+          include:
+            - namespace: [payments]
     - ms_teams_sink:
         name: main_ms_teams_sink
-        webhook_url: teams-incoming-webhook  # see instructions below
-        webhook_override: "annotations.ms-team-alerts-sink"
-
-A replacement pattern is also allowed, using ``$`` sign, before the variable.
-For cases where labels or annotations include special characters, such as ``${annotations.kubernetes.io/service-name}``, you can use the `${}` replacement pattern to represent the entire key, including special characters.
-For example, if you want to dynamically set the MS Teams webhook url based on the annotation ``kubernetes.io/service-name``, you can use the following syntax:
-
-- ``webhook_override: "${annotations.kubernetes.io/service-name}"``
-
-Example:
-
-.. code-block:: yaml
-
-        sinksConfig:
-        - ms_teams_sink:
-            name: main_ms_teams_sink
-            webhook_url: teams-incoming-webhook  # see instructions below
-            webhook_override: ${annotations.kubernetes.io/service-name}
+        webhook_url: teams-incoming-webhook
+        scope:
+          exclude:
+            - namespace: [payments]
 
 Redirect to Platform
 -------------------------------------------------------------------

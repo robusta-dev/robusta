@@ -235,6 +235,13 @@ sinks_config:
 {{ end }}
 
 {{/*
+The config stored in robusta-playbooks-config-secret: the Holmes-only one when runner.enabled=false.
+*/}}
+{{- define "robusta.activeConfigfile" -}}
+{{- include (ternary "robusta.configfile" "robusta.holmesOnlyConfigfile" (dig "enabled" true .Values.runner)) . }}
+{{- end -}}
+
+{{/*
 Determine if this is a Robusta SaaS environment.
 Returns "true" if ROBUSTA_UI_DOMAIN is not set OR ends with ".robusta.dev"
 */}}

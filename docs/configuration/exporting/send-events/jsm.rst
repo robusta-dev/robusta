@@ -8,7 +8,7 @@ Prerequisites
 
 * A Jira Service Management **Premium** or **Enterprise** plan — outgoing webhook integrations are not available on lower tiers.
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts, generated under **Settings → API Keys → New API Key**.
 * Admin access to Operations in Jira Service Management.
 
@@ -38,4 +38,4 @@ Configure Jira Service Management
 Verify
 ------
 
-Create a test alert in Jira Service Management. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Create a test alert in Jira Service Management. The event should appear on the **Incoming events** page and on the Robusta timeline.

@@ -22,7 +22,6 @@ function trackPageViewEvent() {
 
 function trackEvent(event, properties) {
   posthog.capture(event, properties)
-  analytics.track(event, properties)
 }
 
 function reportCopy(baseElement) {

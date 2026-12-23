@@ -8,7 +8,7 @@ MS Teams (Graph API)
 
    HolmesGPT triages your alerts instead of just forwarding them. Sinks are deterministic: they send every notification, unchanged, to a fixed destination, leaving you to read and prioritize each one yourself.
 
-   HolmesGPT instead uses AI to investigate each alert, surface the likely root cause, and escalate only what needs attention — so you get fewer, more actionable notifications. Set this up with `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ for alerts, or :ref:`Triggered Workflows <defining-playbooks>` for custom events.
+   HolmesGPT instead uses AI to investigate each alert, surface the likely root cause, and escalate only what needs attention — so you get fewer, more actionable notifications. Set this up with `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ for alerts, or `Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>`_ for custom events.
 
 Robusta can post notifications to MS Teams channels with the `Microsoft Graph API <https://learn.microsoft.com/en-us/graph/api/channel-post-messages>`_,
 as an Adaptive Card. Unlike the :doc:`webhook based MS Teams sink <ms-teams>`, a single sink can post to any channel

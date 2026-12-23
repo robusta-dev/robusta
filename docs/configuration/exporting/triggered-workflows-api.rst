@@ -29,7 +29,7 @@ Prerequisites
 
 2. **Your account ID**
 
-   Find it in the Robusta UI under **Settings** → **General**.
+   Find it in the Robusta UI under **Settings** → **Workspace**.
 
 .. warning::
     The key manages **every** Triggered Workflow of the account, including workflows made in the UI and private ones. Treat it like an admin credential.

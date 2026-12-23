@@ -16,7 +16,7 @@ A standard MCP `Streamable HTTP <https://modelcontextprotocol.io/specification/2
 Enabling external access
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Cross-cluster tool calls from an external MCP client are opt-in per account. Turn on **Robusta MCP Server Enabled** under **Settings → AI → MCP Server** before an API key can list or call any ``remote_*`` tool. It is off by default.
+Cross-cluster tool calls from an external MCP client are opt-in per account. Turn on **Robusta MCP Server Enabled** under **Settings → AI → MCP Server** before an API key can list or call any cross-cluster tool. It is off by default.
 
 This is separate from **Settings → AI → Multi-Agent → Enable Multi Agent Investigations**, which lets Holmes in one cluster call the same tools on your other clusters during an investigation. That setting is **on** by default, and turning either one on or off doesn't change the other.
 
@@ -114,11 +114,11 @@ For Claude Desktop or any generic MCP client (``mcp.json``):
 What an API key can call
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-An API key is treated as an external caller and can only reach the cross-cluster ``remote_*`` tools (for example, listing available clusters and dispatching a tool call to one of them). It cannot call the static Slack, Teams, or incident-triage tools — those are reserved for Holmes' own internal use of this endpoint.
+An API key is treated as an external caller and can only reach the cross-cluster tools: ``list_available_clusters``, which returns the clusters the key can target (or, given a ``tool_name``, the ones that tool runs on), and the ``remote_*`` tools, each of which dispatches a tool call to one of them. It cannot call any other tool on this endpoint: those are reserved for Holmes' own use (see :ref:`holmes-platform-mcp-toolset`).
 
 Calls run with the RBAC of the user who created the API key, not as an account-wide superuser: a key only reaches the clusters and namespaces its owner can already access. Deleting or demoting that user's access also narrows what the key can do.
 
-The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance, and a cluster only appears when it runs the same Holmes version as the others. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, and explains why a cluster or tool might be missing.
+The ``remote_*`` tools are the toolsets that each cluster's Holmes exposes with ``expose_remotely``: by default its Kubernetes, pod logs, in-cluster Prometheus and pre-approved ``bash`` tools. Each cluster chooses its own, per toolset and per Prometheus instance. The `Cross-Cluster Tools <https://holmesgpt.dev/latest/data-sources/cross-cluster-tools/>`_ page in the HolmesGPT docs lists the defaults, shows how to change them, and explains why a cluster or tool might be missing.
 
 Rate limits and errors
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -139,6 +139,24 @@ Rate limits and errors
    * - 500
      - Internal Server Error
      - Unhandled error while processing the request.
+
+.. _holmes-platform-mcp-toolset:
+
+Holmes' own connection
+^^^^^^^^^^^^^^^^^^^^^^^
+
+From Holmes 0.31.0, Holmes connected to the Robusta platform uses this endpoint through its built-in ``robusta_platform_mcp`` toolset, which turns on with no configuration. The toolset carries Holmes' platform tools, such as those for Slack, Teams, incidents, alert triage, and looking up past issues, configuration changes and resource recommendations. From Holmes 0.33.0 it also carries the cross-cluster tools. It needs no API key and does not depend on **Robusta MCP Server Enabled**; its cross-cluster tools follow **Enable Multi Agent Investigations**.
+
+To turn the toolset off, set this in the Robusta Helm chart's values (in the Holmes chart, drop the ``holmes:`` level):
+
+.. code-block:: yaml
+
+    holmes:
+      toolsets:
+        robusta_platform_mcp:
+          enabled: false
+
+Remove the setting to turn it back on.
 
 See Also
 --------

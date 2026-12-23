@@ -4,6 +4,6 @@ dependencies:
   version: 93.11.1
 - name: holmes
   repository: https://robusta-charts.storage.googleapis.com
-  version: 0.49.0
-digest: sha256:2dae4a3d33c566fad5af9d5750b5c455ee9df3cea383e3c31740a1d538365b7d
-generated: "2026-11-30T08:14:06.079258501Z"
+  version: 0.50.0
+digest: sha256:f1340adbbf708adbe40f449f9f6e7a8c01d7d07507787cc1196e2b393bf43a48
+generated: "2026-12-20T20:20:17.311087+02:00"

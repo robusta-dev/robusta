@@ -991,7 +991,7 @@ class SupabaseDal(AccountResourceFetcher):
             raise
 
     def __update_token_patch(self, client: Client, event, session):
-        logging.debug(f"Event {event}, Session {session}")
+        logging.debug(f"Auth event {event}")
         # A client that was replaced can still refresh, and its token is not for the client in use.
         # A client that is still signing in is not in use yet; __sign_in_once sets its token.
         if client is getattr(self, "client", None) and session and event == "TOKEN_REFRESHED":
