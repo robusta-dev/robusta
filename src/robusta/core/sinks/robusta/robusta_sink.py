@@ -257,7 +257,7 @@ class RobustaSink(SinkBase, EventHandler):
                     continue
 
                 # service not in the cache, or changed
-                if self.__services_cache.get(service_key) != current_service:
+                if full_sync or self.__services_cache.get(service_key) != current_service:
                     updated_services.append(current_service)
                     self.__services_cache[service_key] = current_service
 
@@ -352,6 +352,7 @@ class RobustaSink(SinkBase, EventHandler):
             )
         except Exception:
             logging.error(f"Failed to publish scoped services for {self.sink_name}", exc_info=True)
+            self.__synced_kinds.discard("services")
 
     def __discover_resources(self) -> DiscoveryResults:
         # discovery is using the k8s python API and not Hikaru, since it's performance is 10 times better
@@ -412,7 +413,7 @@ class RobustaSink(SinkBase, EventHandler):
         # new or changed nodes
         for node_name in curr_nodes.keys():
             updated_node = curr_nodes.get(node_name)
-            if self.__nodes_cache.get(node_name) != updated_node:  # node not in the cache, or changed
+            if full_sync or self.__nodes_cache.get(node_name) != updated_node:  # node not in the cache, or changed
                 updated_nodes.append(updated_node)
                 self.__nodes_cache[node_name] = updated_node
 
@@ -463,7 +464,7 @@ class RobustaSink(SinkBase, EventHandler):
         # new or changed jobs
         for job_key in curr_jobs.keys():
             current_job = curr_jobs[job_key]
-            if self.__jobs_cache.get(job_key) != current_job:  # job not in the cache, or changed
+            if full_sync or self.__jobs_cache.get(job_key) != current_job:  # job not in the cache, or changed
                 updated_jobs.append(current_job)
                 self.__jobs_cache[job_key] = current_job
 
@@ -606,7 +607,7 @@ class RobustaSink(SinkBase, EventHandler):
 
         # new or changed namespaces
         for namespace_name, updated_namespace in curr_namespaces.items():
-            if self.__namespaces_cache.get(namespace_name) != updated_namespace:
+            if full_sync or self.__namespaces_cache.get(namespace_name) != updated_namespace:
                 updated_namespaces.append(updated_namespace)
                 self.__namespaces_cache[namespace_name] = updated_namespace
 
@@ -636,7 +637,7 @@ class RobustaSink(SinkBase, EventHandler):
                 continue
 
             # group not in the cache, or changed
-            if self.__openshift_groups_cache.get(key) != current_os_group:
+            if full_sync or self.__openshift_groups_cache.get(key) != current_os_group:
                 updated_os_groups.append(current_os_group)
                 self.__openshift_groups_cache[key] = current_os_group
 
