@@ -519,11 +519,11 @@ def test_openshift_scc_rendering():
 
 
 ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
-NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml", "--set", "runner.networkPolicy.enabled=true"]
+NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml"]
 
 
-def test_network_policy_disabled_by_default():
-    assert get_doc(render_full_chart(), "NetworkPolicy") is None
+def test_network_policy_can_be_disabled():
+    assert get_doc(render_full_chart(["--set", "runner.networkPolicy.enabled=false"]), "NetworkPolicy") is None
 
 
 def test_basic_network_policy_restricts_only_ingress_port():

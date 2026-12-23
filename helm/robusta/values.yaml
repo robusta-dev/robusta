@@ -745,7 +745,7 @@ runner:
     namespaceScoped: false
   # See docs: "Runner Network Policy"
   networkPolicy:
-    enabled: false
+    enabled: true
     strict: false
     allowedCidrs: []
     extraIngress: []

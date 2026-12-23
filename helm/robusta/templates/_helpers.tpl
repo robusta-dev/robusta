@@ -255,7 +255,7 @@ Where the configured Prometheus, Alertmanager and Robusta store live, one per li
 {{- define "robusta.runnerConfiguredEndpoints" -}}
 {{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url -}}
 {{- range .Values.sinksConfig }}
-{{- $urls = append $urls (dig "robusta_sink" "token" "" . | b64dec | fromJson | dig "store_url" "") }}
+{{- $urls = append $urls (dig "token" "" (.robusta_sink | default dict) | b64dec | fromJson | dig "store_url" "") }}
 {{- end -}}
 {{- range compact $urls }}
 {{- $host := regexReplaceAll "^https?://([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
