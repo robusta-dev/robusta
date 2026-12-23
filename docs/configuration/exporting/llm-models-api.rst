@@ -24,7 +24,7 @@ Request Body
      - Required
    * - ``account_id``
      - string
-     - The unique account identifier (found in the Robusta UI under **Settings** -> **General**).
+     - The unique account identifier (found in the Robusta UI under **Settings** -> **Workspace**).
      - Yes
    * - ``session_token``
      - string
