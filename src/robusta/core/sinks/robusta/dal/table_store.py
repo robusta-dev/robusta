@@ -113,3 +113,20 @@ class TableStore:
     def agent_cluster_has_findings_v1(self, _cluster: str) -> bool:
         issues = self.client.table("Issues").select("id").eq("account_id", self.account_id).eq("cluster", _cluster)
         return len(issues.limit(1).execute().data) > 0
+
+    def agent_account_resources_v1(
+        self, _cluster: str, _resource_kind: Optional[str], _latest_revision: Optional[str]
+    ) -> List[Dict[str, Any]]:
+        query = (
+            self.client.table("AccountResource")
+            .select("entity_id", "resource_kind", "clusters_target_set", "resource_state", "deleted", "enabled", "updated_at")
+            .eq("account_id", self.account_id)
+        )
+        if _resource_kind:
+            query = query.eq("resource_kind", _resource_kind)
+        if _latest_revision:
+            query = query.gt("updated_at", _latest_revision)
+        else:
+            query = query.eq("deleted", False).eq("enabled", True)
+            query.params = query.params.set("or", f'(clusters_target_set.cs.["*"], clusters_target_set.cs.["{_cluster}"])')
+        return query.order(column="updated_at", desc=False).execute().data

@@ -6,7 +6,6 @@ DAL_FILE = "core/sinks/robusta/dal/supabase_dal.py"
 TABLE_FALLBACK_FILE = "core/sinks/robusta/dal/table_store.py"
 TABLE_CALL = re.compile(r"client\.(?:table|from_|from_table)\(\s*([A-Za-z_]+|[\"'][^\"']+[\"'])")
 STORE_FUNCTION = re.compile(r"agent_\w+_v1")
-ALLOWED_TABLE_CALLS = [(DAL_FILE, "ACCOUNT_RESOURCE_TABLE")]
 
 
 def find_table_calls():
@@ -19,7 +18,7 @@ def find_table_calls():
 
 
 def test_store_is_called_through_functions_only():
-    assert find_table_calls() == ALLOWED_TABLE_CALLS
+    assert find_table_calls() == []
 
 
 def test_every_store_function_has_a_table_fallback():

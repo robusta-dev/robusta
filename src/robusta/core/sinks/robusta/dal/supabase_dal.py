@@ -14,9 +14,8 @@ import httpx
 import requests
 from supabase_auth.errors import AuthRetryableError
 from postgrest._sync.request_builder import SyncQueryRequestBuilder, SyncSingleRequestBuilder
-from postgrest.base_request_builder import BaseFilterRequestBuilder, QueryArgs
+from postgrest.base_request_builder import QueryArgs
 from postgrest.exceptions import APIError as PostgrestAPIError
-from postgrest.utils import sanitize_param
 from supabase import Client, create_client
 from supabase.lib.client_options import SyncClientOptions as ClientOptions
 from tenacity import RetryCallState, Retrying, retry, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -58,7 +57,6 @@ NODES_TABLE = "Nodes"
 JOBS_TABLE = "Jobs"
 NAMESPACES_TABLE = "Namespaces"
 UPDATE_CLUSTER_NODE_COUNT = "agent_update_cluster_node_count_v1"
-ACCOUNT_RESOURCE_TABLE = "AccountResource"
 OPENSHIFT_GROUPS_TABLE = "OpenshiftGroups"
 STORE_FUNCTION_NOT_FOUND = "PGRST202"
 INVENTORY_BATCH_SIZE = 1000
@@ -513,16 +511,6 @@ class SupabaseDal(AccountResourceFetcher):
             logging.error(f"Failed to persist node {nodes} error: {e}")
             raise
 
-    @staticmethod
-    def custom_filter_request_builder(
-        frq: BaseFilterRequestBuilder, operator: str, criteria: str
-    ) -> BaseFilterRequestBuilder:
-        key, val = sanitize_param(operator), f"{criteria}"
-        target = frq.request if hasattr(frq, "request") else frq
-        target.params = target.params.set(key, val)
-
-        return frq
-
     def __to_db_job(self, job: JobInfo) -> Dict[Any, Any]:
         db_job = job.dict()
         db_job["account_id"] = self.account_id
@@ -727,39 +715,11 @@ class SupabaseDal(AccountResourceFetcher):
         latest_revision: Optional[datetime] = None,
     ) -> Dict[ResourceKind, List[AccountResource]]:
         try:
-            query_builder = (
-                self.client.table(ACCOUNT_RESOURCE_TABLE)
-                .select(
-                    "entity_id",
-                    "resource_kind",
-                    "clusters_target_set",
-                    "resource_state",
-                    "deleted",
-                    "enabled",
-                    "updated_at",
-                )
-                .eq("account_id", self.account_id)
+            rows = self.__rpc(
+                "agent_account_resources_v1",
+                _resource_kind=resource_kind,
+                _latest_revision=latest_revision.isoformat() if latest_revision else None,
             )
-
-            if resource_kind:
-                query_builder.eq("resource_kind", resource_kind)
-
-            if latest_revision:
-                query_builder.gt("updated_at", latest_revision.isoformat())
-            else:
-                # in the initial db fetch don't include the deleted records.
-                # in the subsequent db fetch allow even the deleted records so that they can be removed from the cluster
-                query_builder.eq("deleted", False)
-                query_builder.eq("enabled", True)
-
-                query_builder = SupabaseDal.custom_filter_request_builder(
-                    query_builder,
-                    operator="or",
-                    criteria=f'(clusters_target_set.cs.["*"], clusters_target_set.cs.["{self.cluster}"])',
-                )
-            query_builder = query_builder.order(column="updated_at", desc=False)
-
-            res = query_builder.execute()
         except Exception as e:
             msg = "Failed to get existing account resources (supabase) error"
             logging.error(msg, exc_info=True)
@@ -767,7 +727,7 @@ class SupabaseDal(AccountResourceFetcher):
 
         account_resources_map: Dict[ResourceKind, List[AccountResource]] = defaultdict(list)
 
-        for data in res.data:
+        for data in rows:
             resource = AccountResource(
                 entity_id=data["entity_id"],
                 resource_kind=data["resource_kind"],
