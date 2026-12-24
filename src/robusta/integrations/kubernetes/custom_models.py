@@ -1,5 +1,4 @@
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -14,17 +13,14 @@ from kubernetes.client import ApiException
 from pydantic.v1 import BaseModel
 
 from robusta.core.model.env_vars import (
-    IMAGE_REGISTRY,
     INSTALLATION_NAMESPACE,
     POD_WAIT_RETRIES,
     POD_WAIT_RETRIES_SECONDS,
-    RUNNER_SERVICE_ACCOUNT,
 )
 from robusta.core.playbooks.rbac_flags import reject_creation
 from robusta.integrations.kubernetes.api_client_utils import (
     exec_shell_command,
     get_pod_logs,
-    prepare_pod_command,
     to_kubernetes_name,
     wait_until_job_complete,
 )
@@ -34,10 +30,6 @@ if TYPE_CHECKING:
 
 S = TypeVar("S")
 T = TypeVar("T")
-
-PYTHON_DEBUGGER_IMAGE_OVERRIDE = os.getenv("PYTHON_DEBUGGER_IMAGE", "debug-toolkit:v8.0")
-# TODO: import these from the python-tools project
-PYTHON_DEBUGGER_IMAGE = f"{IMAGE_REGISTRY}/{PYTHON_DEBUGGER_IMAGE_OVERRIDE}"
 
 
 def _get_match_expression_filter(expression: LabelSelectorRequirement) -> str:
@@ -201,76 +193,6 @@ class RobustaPod(Pod):
                     pods_logs = re.sub(replacer.regex, same_length_asterisks, pods_logs)
 
         return pods_logs
-
-    @staticmethod
-    def create_debugger_pod(
-        pod_name: str,
-        node_name: str,
-        debug_image=PYTHON_DEBUGGER_IMAGE,
-        debug_cmd=None,
-        env: Optional[List[EnvVar]] = None,
-        mount_host_root: bool = False,
-        custom_annotations: Optional[Dict[str, str]] = None,
-    ) -> "RobustaPod":
-        """
-        Creates a debugging pod with high privileges
-        """
-        reject_creation("pods")
-
-        volume_mounts = None
-        volumes = None
-        if mount_host_root:
-            volume_mounts = [VolumeMount(name="host-root", mountPath="/host")]
-            volumes = [Volume(name="host-root", hostPath=HostPathVolumeSource(path="/", type="Directory"))]
-
-        debugger = RobustaPod(
-            apiVersion="v1",
-            kind="Pod",
-            metadata=ObjectMeta(
-                name=to_kubernetes_name(pod_name, "debug-"),
-                namespace=INSTALLATION_NAMESPACE,
-                annotations=custom_annotations,
-            ),
-            spec=PodSpec(
-                serviceAccountName=RUNNER_SERVICE_ACCOUNT,
-                hostPID=True,
-                nodeName=node_name,
-                restartPolicy="OnFailure",
-                containers=[
-                    Container(
-                        name="debugger",
-                        image=debug_image,
-                        imagePullPolicy="Always",
-                        command=prepare_pod_command(debug_cmd),
-                        securityContext=SecurityContext(
-                            capabilities=Capabilities(add=["SYS_PTRACE", "SYS_ADMIN"]), privileged=True
-                        ),
-                        volumeMounts=volume_mounts,
-                        env=env,
-                    )
-                ],
-                volumes=volumes,
-            ),
-        )
-        # TODO: check the result code
-        debugger = debugger.createNamespacedPod(debugger.metadata.namespace).obj
-        return debugger
-
-    @staticmethod
-    def exec_in_debugger_pod(
-        pod_name: str,
-        node_name: str,
-        cmd,
-        debug_image=PYTHON_DEBUGGER_IMAGE,
-        custom_annotations: Optional[Dict[str, str]] = None,
-    ) -> str:
-        debugger = RobustaPod.create_debugger_pod(
-            pod_name, node_name, debug_image, custom_annotations=custom_annotations
-        )
-        try:
-            return debugger.exec(cmd)
-        finally:
-            RobustaPod.deleteNamespacedPod(debugger.metadata.name, debugger.metadata.namespace)
 
     @staticmethod
     def extract_container_id(status: ContainerStatus) -> str:

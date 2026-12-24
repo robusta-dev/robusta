@@ -8,7 +8,7 @@ repos:
   #     - id: trailing-whitespace
 
   - repo: https://github.com/python-poetry/poetry
-    rev: 1.8.5
+    rev: 19a2f7bddb9bdf931a229ea0913a84021f3f9b93  # frozen: 1.8.5
     hooks:
       - id: poetry-check
       - id: poetry-lock

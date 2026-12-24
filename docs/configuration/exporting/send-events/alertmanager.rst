@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts, generated under **Settings → API Keys → New API Key**.
 
 Webhook URL
@@ -49,4 +49,4 @@ Set ``continue: true`` if Robusta is not your only receiver, so alerts also reac
 Verify
 ------
 
-Open **Settings → Delivery Log** in the Robusta UI to see the request arrive, then check the timeline for the parsed alert.
+Open **Incoming events** in the Robusta UI sidebar to see the request arrive, then check the timeline for the parsed alert.
