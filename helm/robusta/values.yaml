@@ -601,7 +601,7 @@ platformPlaybooks:
 disabledPlaybooks: []
 
 image:
-  registry: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases
+  registry: us-central1-docker.pkg.dev/genuine-flight-317411/robusta
 
 # parameters for the robusta forwarder deployment
 kubewatch:

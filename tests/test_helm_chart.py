@@ -410,7 +410,7 @@ def test_krr_cronjob_keeps_job_labels_and_defaults():
     assert job["spec"]["ttlSecondsAfterFinished"] == 43200
     assert job["spec"]["activeDeadlineSeconds"] == 3600
     container = pod["spec"]["containers"][0]
-    assert container["image"] == "us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/krr:v1.30.0"
+    assert container["image"] == "us-central1-docker.pkg.dev/genuine-flight-317411/robusta/krr:v1.30.0"
     assert container["imagePullPolicy"] == "Always"
     assert container["resources"] == {"requests": {"memory": "2Gi"}, "limits": {"memory": "2Gi"}}
     assert "securityContext" not in container

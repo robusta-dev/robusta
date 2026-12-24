@@ -75,7 +75,7 @@ jobs:
       # A published tag cannot be pushed again, so a re-run of a release keeps the image it already pushed.
       - name: Build and push the runner image
         env:
-          IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/robusta-runner
+          IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/robusta-runner
         run: |
           if docker buildx imagetools inspect "$IMAGE:$RUNNER_VERSION" > /dev/null 2>&1; then
             echo "::notice::$IMAGE:$RUNNER_VERSION is already published, keeping it"
