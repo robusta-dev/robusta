@@ -128,5 +128,6 @@ class TableStore:
             query = query.gt("updated_at", _latest_revision)
         else:
             query = query.eq("deleted", False).eq("enabled", True)
-            query.params = query.params.set("or", f'(clusters_target_set.cs.["*"], clusters_target_set.cs.["{_cluster}"])')
+            request = query.request if hasattr(query, "request") else query
+            request.params = request.params.set("or", f'(clusters_target_set.cs.["*"], clusters_target_set.cs.["{_cluster}"])')
         return query.order(column="updated_at", desc=False).execute().data
