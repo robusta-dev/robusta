@@ -25,12 +25,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Get release version
         run: echo "$RELEASE_VER"
 
-      - uses: azure/setup-helm@v4.3.1
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
           version: v3.16.4
 
@@ -44,22 +44,27 @@ jobs:
             echo "::error::chart $CHART_VERSION is already published; release a version no chart uses"; exit 1
           fi
 
-      - uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           project_id: ${{ secrets.GKE_PROD_PROJECT }}
           workload_identity_provider: 'projects/429189597230/locations/global/workloadIdentityPools/github/providers/robusta-repos' # prod
 
       - name: Set up gcloud CLI
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
         with:
           project_id: ${{ secrets.GKE_PROD_PROJECT }}
 
       - name: Configure Docker Registry
         run: gcloud auth configure-docker us-central1-docker.pkg.dev
 
-
-      - run: |-
-          curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
+      # keep in sync with test_robusta.yaml
+      - name: Install skaffold
+        env:
+          SKAFFOLD_VERSION: v2.25.0
+          SKAFFOLD_SHA256: 42b9e2e3246c19b78fcc53dd60cc7ded1da8704293886b909a2a02b9bef34d20
+        run: |-
+          curl -fLo skaffold "https://storage.googleapis.com/skaffold/releases/$SKAFFOLD_VERSION/skaffold-linux-amd64"
+          echo "$SKAFFOLD_SHA256  skaffold" | sha256sum -c -
           chmod a+x skaffold
 
       - name: Update package version
@@ -79,7 +84,7 @@ jobs:
 
       # see https://github.com/GoogleContainerTools/skaffold/issues/4842
       - name: Cache skaffold image builds & config
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.skaffold/
           key: fixed-${{ github.sha }}
@@ -88,7 +93,7 @@ jobs:
             fixed-
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
@@ -97,30 +102,37 @@ jobs:
         run: ./skaffold build --profile release --file-output=container-ids.json --tag="$RUNNER_VERSION"
 
       - name: Save artifact with tags of built containers
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: container-ids
           path: container-ids.json
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: 3.11
 
-      - name: Install dependencies
+      - name: Install Poetry
         run: |
-          python -m pip install --upgrade pip
-          pip install twine
+          python -m venv "$RUNNER_TEMP/poetry"
+          "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
+          mkdir "$RUNNER_TEMP/poetry-bin"
+          ln -s "$RUNNER_TEMP/poetry/bin/poetry" "$RUNNER_TEMP/poetry-bin/poetry"
+          echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
 
       - name: Prepare pypi dist
         run: |
-          curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
           poetry config virtualenvs.create false
-          poetry install --extras "all"
-          poetry publish --build -u __token__ -p ${{ secrets.PYPI_PROJECT_TOKEN }}
+          poetry build
+          python3 scripts/check_package_files.py --strip src/ dist/*
+
+      - name: Publish pypi dist
+        env:
+          POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_PROJECT_TOKEN }}
+        run: poetry publish
 
       - name: Save artifact with helm chart
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: helm-chart
           path: helm/robusta/
@@ -128,9 +140,7 @@ jobs:
       - name: Release Docker to Dockerhub
         run: |-
           docker buildx build \
-          --build-arg BUILDKIT_INLINE_CACHE=1 \
           --platform linux/arm64,linux/amd64 \
-          --cache-from us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta:cache \
           --tag "robustadev/robusta-runner:$RUNNER_VERSION" \
           --push \
           .
@@ -140,7 +150,7 @@ jobs:
           cd helm && ./upload_chart.sh
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -149,4 +159,5 @@ jobs:
       - name: Push Helm chart to OCI registry
         run: |
           helm package helm/robusta
+          helm/check_chart_files.sh "robusta-$CHART_VERSION.tgz"
           helm push "robusta-$CHART_VERSION.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
