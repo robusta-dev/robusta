@@ -14,10 +14,8 @@ import httpx
 import requests
 from supabase_auth.errors import AuthRetryableError
 from postgrest._sync.request_builder import SyncQueryRequestBuilder, SyncSingleRequestBuilder
-from postgrest.base_request_builder import BaseFilterRequestBuilder, QueryArgs
+from postgrest.base_request_builder import QueryArgs
 from postgrest.exceptions import APIError as PostgrestAPIError
-from postgrest.types import ReturnMethod
-from postgrest.utils import sanitize_param
 from supabase import Client, create_client
 from supabase.lib.client_options import SyncClientOptions as ClientOptions
 from tenacity import RetryCallState, Retrying, retry, retry_if_exception_type, stop_after_attempt, wait_exponential
@@ -43,6 +41,7 @@ from robusta.core.reporting.base import Finding
 from robusta.core.reporting.blocks import EventsBlock, EventsRef, ScanReportBlock, ScanReportRow
 from robusta.core.reporting.consts import EnrichmentAnnotation, ScanState, ScanType
 from robusta.core.sinks.robusta.dal.model_conversion import ModelConversion
+from robusta.core.sinks.robusta.dal.table_store import INVENTORY_COLUMNS, TableStore
 from robusta.core.sinks.robusta.rrm.account_resource_fetcher import AccountResourceFetcher
 from robusta.core.sinks.robusta.rrm.types import (
     AccountResource,
@@ -55,19 +54,12 @@ from postgrest._sync import request_builder as supabase_request_builder
 
 SERVICES_TABLE = "Services"
 NODES_TABLE = "Nodes"
-EVIDENCE_TABLE = "Evidence"
-ISSUES_TABLE = "Issues"
-CLUSTERS_STATUS_TABLE = "ClustersStatus"
 JOBS_TABLE = "Jobs"
 NAMESPACES_TABLE = "Namespaces"
-UPDATE_CLUSTER_NODE_COUNT = "update_cluster_node_count_v2"
-SCANS_RESULT_TABLE = "ScansResults"
-SCANS_META_TABLE = "ScansMeta"
-RESOURCE_EVENTS = "ResourceEvents"
-ACCOUNT_RESOURCE_TABLE = "AccountResource"
-ACCOUNT_RESOURCE_STATUS_TABLE = "AccountResourceStatus"
+UPDATE_CLUSTER_NODE_COUNT = "agent_update_cluster_node_count_v1"
 OPENSHIFT_GROUPS_TABLE = "OpenshiftGroups"
-SESSION_TOKENS_TABLE = "AuthTokens"
+STORE_FUNCTION_NOT_FOUND = "PGRST202"
+INVENTORY_BATCH_SIZE = 1000
 
 
 logging.info("Patching supabase_request_builder.pre_select")
@@ -209,6 +201,7 @@ class SupabaseDal(AccountResourceFetcher):
         self.key = key
         self.account_id = account_id
         self.cluster = cluster_name
+        self.__table_store: Optional[TableStore] = None
         options = ClientOptions(postgrest_client_timeout=SUPABASE_TIMEOUT_SECONDS, auto_refresh_token=True)
         self.email = email
         self.password = password
@@ -349,30 +342,38 @@ class SupabaseDal(AccountResourceFetcher):
         db_sr["cluster_id"] = self.cluster
         return db_sr
 
+    def __call_store(self, function: str, params: Dict[str, Any]) -> Any:
+        if self.__table_store is None:
+            try:
+                return self.client.rpc(function, params).execute().data
+            except PostgrestAPIError as error:
+                if error.code != STORE_FUNCTION_NOT_FOUND:
+                    raise
+                logging.info("Store functions are not available, using tables")
+                self.__table_store = TableStore(self.client, self.account_id, self.user_id)
+        return getattr(self.__table_store, function)(**params)
+
+    def __rpc(self, function: str, **params) -> Any:
+        return self.__call_store(function, {"_cluster": self.cluster, **params})
+
+    def __upsert_inventory(self, table: str, rows: List[Dict[Any, Any]], full_sync: bool) -> None:
+        for batch_start in range(0, len(rows), INVENTORY_BATCH_SIZE):
+            batch = rows[batch_start : batch_start + INVENTORY_BATCH_SIZE]
+            self.__rpc("agent_upsert_inventory_v1", _table=table, _rows=batch)
+        if full_sync and table != OPENSHIFT_GROUPS_TABLE:
+            keys = [row[INVENTORY_COLUMNS[table][1]] for row in rows]
+            self.__rpc("agent_prune_inventory_v1", _table=table, _keys=keys)
+
     def set_scan_state(self, scan_id: str, state: ScanState, metadata: dict) -> None:
         try:
-            self.client.table(SCANS_META_TABLE).update(
-                {
-                    "state": state,
-                    "metadata": metadata,
-                }
-            ).eq("scan_id", scan_id).execute()
+            self.__rpc("agent_set_scan_state_v1", _scan_id=scan_id, _state=state, _metadata=metadata)
         except Exception as e:
             logging.error(f"Failed to set scan state {scan_id} error: {e}")
             raise
 
     def insert_scan_meta(self, scan_id: str, start_time: datetime, scan_type: ScanType) -> None:
         try:
-            self.client.rpc(
-                "insert_scan_meta_v2",
-                {
-                    "_account_id": self.account_id,
-                    "_cluster": self.cluster,
-                    "_scan_id": scan_id,
-                    "_scan_start": str(start_time),
-                    "_type": scan_type,
-                },
-            ).execute()
+            self.__rpc("agent_insert_scan_meta_v1", _scan_id=scan_id, _scan_start=str(start_time), _type=scan_type)
         except requests.exceptions.HTTPError as e:
             logging.exception(f"Failed to insert scan meta {scan_id}, error: {e}, response: {e.response.text}")
             raise
@@ -383,22 +384,16 @@ class SupabaseDal(AccountResourceFetcher):
     def persist_scan(self, block: ScanReportBlock):
         db_scanResults = [self.__to_db_scanResult(sr) for sr in block.results]
         try:
-            self.client.table(SCANS_RESULT_TABLE).insert(db_scanResults, returning=ReturnMethod.minimal).execute()
+            self.__rpc(
+                "agent_persist_scan_v1",
+                _scan_id=block.scan_id,
+                _results=db_scanResults,
+                _scan_end=str(block.end_time),
+                _grade=block.score,
+                _metadata=block.metadata,
+            )
         except Exception as e:
             logging.exception(f"Failed to persist scan {block.scan_id} error: {e}")
-            raise
-
-        try:
-            self.client.table(SCANS_META_TABLE).update(
-                {
-                    "state": "success",
-                    "scan_end": str(block.end_time),
-                    "grade": block.score,
-                    "metadata": block.metadata,
-                }
-            ).eq("scan_id", block.scan_id).execute()
-        except Exception as e:
-            logging.exception(f"Failed to set scan state {block.scan_id} error: {e}")
             raise
 
     def persist_finding(self, finding: Finding):
@@ -415,6 +410,7 @@ class SupabaseDal(AccountResourceFetcher):
         if scans and not enrichments:
             return
 
+        evidences = []
         for enrichment in enrichments:
             evidence = ModelConversion.to_evidence_json(
                 account_id=self.account_id,
@@ -425,19 +421,15 @@ class SupabaseDal(AccountResourceFetcher):
                 enrichment=enrichment,
             )
 
-            if not evidence:
-                continue
-
-            try:
-                self.client.table(EVIDENCE_TABLE).insert(evidence, returning=ReturnMethod.minimal).execute()
-            except Exception:
-                logging.exception(f"Failed to persist finding {finding.id} enrichment {enrichment}")
+            if evidence:
+                evidences.append(evidence)
 
         try:
-            self.client.table(ISSUES_TABLE).insert(
-                ModelConversion.to_finding_json(self.account_id, self.cluster, finding),
-                returning=ReturnMethod.minimal,
-            ).execute()
+            self.__rpc(
+                "agent_persist_finding_v1",
+                _issue=ModelConversion.to_finding_json(self.account_id, self.cluster, finding),
+                _evidence=evidences,
+            )
         except Exception:
             logging.exception(f"Failed to persist finding {finding.id}")
 
@@ -469,131 +461,34 @@ class SupabaseDal(AccountResourceFetcher):
         del as_dict["resource_version"]
         return as_dict
 
-    def persist_services(self, services: List[ServiceInfo]):
-        if not services:
+    def persist_services(self, services: List[ServiceInfo], full_sync: bool = False):
+        if not services and not full_sync:
             return
 
         db_services = [self.to_service(service) for service in services]
         try:
-            self.client.table(SERVICES_TABLE).upsert(db_services, returning=ReturnMethod.minimal).execute()
+            self.__upsert_inventory(SERVICES_TABLE, db_services, full_sync)
         except Exception as e:
             logging.exception(f"Failed to persist services {services} error: {e}")
             raise
 
-    def persist_openshift_groups(self, os_groups: List[OpenshiftGroup]):
-        if not os_groups:
+    def persist_openshift_groups(self, os_groups: List[OpenshiftGroup], full_sync: bool = False):
+        if not os_groups and not full_sync:
             return
 
         db_os_groups = [self.to_db_openshift_group(os_group) for os_group in os_groups]
         try:
-            self.client.table(OPENSHIFT_GROUPS_TABLE).upsert(db_os_groups, returning=ReturnMethod.minimal).execute()
+            self.__upsert_inventory(OPENSHIFT_GROUPS_TABLE, db_os_groups, full_sync)
         except Exception as e:
             logging.exception(f"Failed to persist services {os_groups} error: {e}")
             raise
 
-    def get_active_services(self) -> List[ServiceInfo]:
-        try:
-            res = (
-                self.client.table(SERVICES_TABLE)
-                .select(
-                    "name",
-                    "type",
-                    "namespace",
-                    "classification",
-                    "config",
-                    "ready_pods",
-                    "total_pods",
-                    "is_helm_release",
-                )
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing services (supabase) error: {e}")
-            raise
-
-        return [
-            ServiceInfo(
-                name=service["name"],
-                service_type=service["type"],
-                namespace=service["namespace"],
-                classification=service["classification"],
-                service_config=service.get("config"),
-                ready_pods=service["ready_pods"],
-                total_pods=service["total_pods"],
-                is_helm_release=service["is_helm_release"],
-            )
-            for service in res.data
-        ]
-
-    def get_active_openshift_groups(self) -> List[OpenshiftGroup]:
-        try:
-            res = (
-                self.client.table(OPENSHIFT_GROUPS_TABLE)
-                .select("name", "labels", "annotations", "users")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing openshift groups (supabase) error: {e}")
-            raise
-
-        return [OpenshiftGroup(**os_group) for os_group in res.data]
-
     def has_cluster_findings(self) -> bool:
         try:
-            res = (
-                self.client.table(ISSUES_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster", "eq", self.cluster)
-                .limit(1)
-                .execute()
-            )
+            return self.__rpc("agent_cluster_has_findings_v1")
         except Exception as e:
             logging.error(f"Failed to check cluster issues: {e}")
             raise
-
-        return len(res.data) > 0
-
-    def get_active_nodes(self) -> List[NodeInfo]:
-        try:
-            res = (
-                self.client.table(NODES_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing nodes (supabase) error: {e}")
-            raise
-
-        return [
-            NodeInfo(
-                name=node["name"],
-                node_creation_time=node["node_creation_time"],
-                taints=node["taints"],
-                conditions=node["conditions"],
-                memory_capacity=node["memory_capacity"],
-                memory_allocatable=node["memory_allocatable"],
-                memory_allocated=node["memory_allocated"],
-                cpu_capacity=node["cpu_capacity"],
-                cpu_allocatable=node["cpu_allocatable"],
-                cpu_allocated=node["cpu_allocated"],
-                pods_count=node["pods_count"],
-                pods=node["pods"],
-                internal_ip=node["internal_ip"],
-                external_ip=node["external_ip"],
-                node_info=json.loads(node["node_info"]),
-            )
-            for node in res.data
-        ]
 
     def __to_db_node(self, node: NodeInfo) -> Dict[Any, Any]:
         db_node = node.dict()
@@ -605,42 +500,16 @@ class SupabaseDal(AccountResourceFetcher):
 
         return db_node
 
-    def publish_nodes(self, nodes: List[NodeInfo]):
-        if not nodes:
+    def publish_nodes(self, nodes: List[NodeInfo], full_sync: bool = False):
+        if not nodes and not full_sync:
             return
 
         db_nodes = [self.__to_db_node(node) for node in nodes]
         try:
-            self.client.table(NODES_TABLE).upsert(db_nodes, returning=ReturnMethod.minimal).execute()
+            self.__upsert_inventory(NODES_TABLE, db_nodes, full_sync)
         except Exception as e:
             logging.error(f"Failed to persist node {nodes} error: {e}")
             raise
-
-    @staticmethod
-    def custom_filter_request_builder(
-        frq: BaseFilterRequestBuilder, operator: str, criteria: str
-    ) -> BaseFilterRequestBuilder:
-        key, val = sanitize_param(operator), f"{criteria}"
-        target = frq.request if hasattr(frq, "request") else frq
-        target.params = target.params.set(key, val)
-
-        return frq
-
-    def get_active_jobs(self) -> List[JobInfo]:
-        try:
-            res = (
-                self.client.table(JOBS_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing jobs (supabase) error: {e}")
-            raise
-
-        return [JobInfo.from_db_row(job) for job in res.data]
 
     def __to_db_job(self, job: JobInfo) -> Dict[Any, Any]:
         db_job = job.dict()
@@ -658,13 +527,13 @@ class SupabaseDal(AccountResourceFetcher):
 
         return is_running or len(is_completed) > 0 or is_starting
 
-    def publish_jobs(self, jobs: List[JobInfo]):
-        if not jobs:
+    def publish_jobs(self, jobs: List[JobInfo], full_sync: bool = False):
+        if not jobs and not full_sync:
             return
 
         db_jobs = [self.__to_db_job(job) for job in jobs]
         try:
-            self.client.table(JOBS_TABLE).upsert(db_jobs, returning=ReturnMethod.minimal).execute()
+            self.__upsert_inventory(JOBS_TABLE, db_jobs, full_sync)
         except Exception as e:
             logging.error(f"Failed to persist jobs {jobs} error: {e}")
             raise
@@ -674,14 +543,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            (
-                self.client.table(NODES_TABLE)
-                .delete(returning=ReturnMethod.minimal)
-                .eq("account_id", self.account_id)
-                .eq("cluster_id", self.cluster)
-                .eq("name", node_name)
-                .execute()
-            )
+            self.__rpc("agent_delete_inventory_v1", _table=NODES_TABLE, _key=node_name)
         except Exception as e:
             logging.exception(f"Failed to delete node {node_name} error: {e}")
             raise
@@ -691,14 +553,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            (
-                self.client.table(SERVICES_TABLE)
-                .delete(returning=ReturnMethod.minimal)
-                .eq("account_id", self.account_id)
-                .eq("cluster", self.cluster)
-                .eq("service_key", service_key)
-                .execute()
-            )
+            self.__rpc("agent_delete_inventory_v1", _table=SERVICES_TABLE, _key=service_key)
         except Exception as e:
             logging.exception(f"Failed to delete service {service_key} error: {e}")
             raise
@@ -708,14 +563,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            (
-                self.client.table(JOBS_TABLE)
-                .delete(returning=ReturnMethod.minimal)
-                .eq("account_id", self.account_id)
-                .eq("cluster_id", self.cluster)
-                .eq("service_key", job.get_service_key())
-                .execute()
-            )
+            self.__rpc("agent_delete_inventory_v1", _table=JOBS_TABLE, _key=job.get_service_key())
         except Exception as e:
             logging.exception(f"Failed to delete job {job} error: {e}")
             raise
@@ -725,14 +573,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            (
-                self.client.table(NAMESPACES_TABLE)
-                .delete(returning=ReturnMethod.minimal)
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .eq("name", namespace_name)
-                .execute()
-            )
+            self.__rpc("agent_delete_inventory_v1", _table=NAMESPACES_TABLE, _key=namespace_name)
         except Exception as e:
             logging.exception(f"Failed to delete namespace {namespace_name} error: {e}")
             raise
@@ -806,29 +647,9 @@ class SupabaseDal(AccountResourceFetcher):
 
     def publish_cluster_status(self, cluster_status: ClusterStatus):
         try:
-            (
-                self.client.table(CLUSTERS_STATUS_TABLE)
-                .upsert(self.to_db_cluster_status(cluster_status), returning=ReturnMethod.minimal)
-                .execute()
-            )
+            self.__rpc("agent_publish_cluster_status_v1", _status=self.to_db_cluster_status(cluster_status))
         except Exception as e:
             logging.error(f"Failed to upsert {self.to_db_cluster_status(cluster_status)} error: {e}")
-
-    def get_active_namespaces(self) -> List[NamespaceInfo]:
-        try:
-            res = (
-                self.client.table(NAMESPACES_TABLE)
-                .select("*")
-                .filter("account_id", "eq", self.account_id)
-                .filter("cluster_id", "eq", self.cluster)
-                .filter("deleted", "eq", False)
-                .execute()
-            )
-        except Exception as e:
-            logging.error(f"Failed to get existing namespaces (supabase) error: {e}")
-            raise
-
-        return [NamespaceInfo.from_db_row(namespace) for namespace in res.data]
 
     def __to_db_namespace(self, namespace: NamespaceInfo) -> Dict[Any, Any]:
         db_job = namespace.dict(exclude_none=True)
@@ -837,13 +658,13 @@ class SupabaseDal(AccountResourceFetcher):
         db_job["updated_at"] = "now()"
         return db_job
 
-    def publish_namespaces(self, namespaces: List[NamespaceInfo]):
-        if not namespaces:
+    def publish_namespaces(self, namespaces: List[NamespaceInfo], full_sync: bool = False):
+        if not namespaces and not full_sync:
             return
 
         db_namespaces = [self.__to_db_namespace(namespace) for namespace in namespaces]
         try:
-            self.client.table(NAMESPACES_TABLE).upsert(db_namespaces, returning=ReturnMethod.minimal).execute()
+            self.__upsert_inventory(NAMESPACES_TABLE, db_namespaces, full_sync)
         except Exception as e:
             logging.error(f"Failed to persist namespaces {namespaces} error: {e}")
             raise
@@ -852,15 +673,13 @@ class SupabaseDal(AccountResourceFetcher):
         self, node_count: int, pod_count: int, avg_cpu: Optional[float] = None, avg_mem: Optional[float] = None
     ):
         data = {
-            "_account_id": self.account_id,
-            "_cluster_id": self.cluster,
             "_node_count": node_count,
             "_cpu_utilization": avg_cpu,
             "_memory_utilization": avg_mem,
             "_pod_count": pod_count,
         }
         try:
-            self.client.rpc(UPDATE_CLUSTER_NODE_COUNT, data).execute()
+            self.__rpc(UPDATE_CLUSTER_NODE_COUNT, **data)
         except Exception as e:
             logging.exception(f"Failed to publish node count {data} error: {e}")
 
@@ -875,9 +694,7 @@ class SupabaseDal(AccountResourceFetcher):
             db_events.append(row)
 
         try:
-            self.client.table(RESOURCE_EVENTS).upsert(
-                db_events, ignore_duplicates=True, returning=ReturnMethod.minimal
-            ).execute()
+            self.__rpc("agent_insert_resource_events_v1", _rows=db_events)
         except Exception as e:
             logging.error(f"Failed to persist resource events error: {e}")
             raise
@@ -898,39 +715,11 @@ class SupabaseDal(AccountResourceFetcher):
         latest_revision: Optional[datetime] = None,
     ) -> Dict[ResourceKind, List[AccountResource]]:
         try:
-            query_builder = (
-                self.client.table(ACCOUNT_RESOURCE_TABLE)
-                .select(
-                    "entity_id",
-                    "resource_kind",
-                    "clusters_target_set",
-                    "resource_state",
-                    "deleted",
-                    "enabled",
-                    "updated_at",
-                )
-                .eq("account_id", self.account_id)
+            rows = self.__rpc(
+                "agent_account_resources_v1",
+                _resource_kind=resource_kind,
+                _latest_revision=latest_revision.isoformat() if latest_revision else None,
             )
-
-            if resource_kind:
-                query_builder.eq("resource_kind", resource_kind)
-
-            if latest_revision:
-                query_builder.gt("updated_at", latest_revision.isoformat())
-            else:
-                # in the initial db fetch don't include the deleted records.
-                # in the subsequent db fetch allow even the deleted records so that they can be removed from the cluster
-                query_builder.eq("deleted", False)
-                query_builder.eq("enabled", True)
-
-                query_builder = SupabaseDal.custom_filter_request_builder(
-                    query_builder,
-                    operator="or",
-                    criteria=f'(clusters_target_set.cs.["*"], clusters_target_set.cs.["{self.cluster}"])',
-                )
-            query_builder = query_builder.order(column="updated_at", desc=False)
-
-            res = query_builder.execute()
         except Exception as e:
             msg = "Failed to get existing account resources (supabase) error"
             logging.error(msg, exc_info=True)
@@ -938,7 +727,7 @@ class SupabaseDal(AccountResourceFetcher):
 
         account_resources_map: Dict[ResourceKind, List[AccountResource]] = defaultdict(list)
 
-        for data in res.data:
+        for data in rows:
             resource = AccountResource(
                 entity_id=data["entity_id"],
                 resource_kind=data["resource_kind"],
@@ -985,7 +774,7 @@ class SupabaseDal(AccountResourceFetcher):
                 status_type=status_type, info=info, latest_revision=latest_revision
             )
 
-            self.client.table(ACCOUNT_RESOURCE_STATUS_TABLE).upsert(data).execute()
+            self.__rpc("agent_set_account_resource_status_v1", _status=data)
         except Exception:
             logging.exception(f"Failed to set account resource status to {status_type}")
             raise
@@ -999,13 +788,7 @@ class SupabaseDal(AccountResourceFetcher):
 
     def set_cluster_active(self, active: bool) -> None:
         try:
-            (
-                self.client.table(CLUSTERS_STATUS_TABLE)
-                .update({"active": active, "updated_at": "now()"})
-                .eq("cluster_id", self.cluster)
-                .eq("account_id", self.account_id)
-                .execute()
-            )
+            self.__rpc("agent_set_cluster_active_v1", _active=active)
         except Exception as e:
             logging.error(f"Failed to set cluster status active=False error: {e}")
 
@@ -1020,13 +803,5 @@ class SupabaseDal(AccountResourceFetcher):
     
     def create_session_token(self) -> str:
         token = str(uuid4())
-        self.client.table(SESSION_TOKENS_TABLE).insert(
-            {
-                "account_id": self.account_id,
-                "user_id": self.user_id,
-                "token": token,
-                "type": "RUNNER",
-            },
-            returning=ReturnMethod.minimal,
-        ).execute()
+        self.__call_store("agent_create_session_token_v1", {"_token": token})
         return token
