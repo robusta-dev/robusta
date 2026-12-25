@@ -518,6 +518,77 @@ def test_openshift_scc_rendering():
     assert "privileged" not in yaml.safe_dump(get_doc(docs, "ClusterRole", "runner-cluster-role"))
 
 
+ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
+NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml"]
+
+
+def test_network_policy_can_be_disabled():
+    assert get_doc(render_full_chart(["--set", "runner.networkPolicy.enabled=false"]), "NetworkPolicy") is None
+
+
+def test_basic_network_policy_restricts_only_ingress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
+    assert policy["spec"]["policyTypes"] == ["Ingress"]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}], "from": [{"podSelector": {}}]}]
+
+
+def test_strict_network_policy_restricts_egress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"]), "NetworkPolicy")
+    egress_ports = {rule["port"] for rule in policy["spec"]["egress"][1]["ports"]}
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["spec"]["ingress"][0]["from"] == [{"podSelector": {}}]
+    assert egress_ports == {53, 5353, 443, 6443}
+
+
+def strict_network_policy(extra_args: List[str]) -> dict:
+    return get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"] + extra_args), "NetworkPolicy")["spec"]
+
+
+def namespace_peer(namespace: str) -> dict:
+    return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}}}
+
+
+@pytest.mark.parametrize(
+    "values,peer",
+    [
+        ("runner.networkPolicy.allowedCidrs[0]=10.0.0.5/32", {"ipBlock": {"cidr": "10.0.0.5/32"}}),
+        ("kube-prometheus-stack.namespaceOverride=monitoring", namespace_peer("monitoring")),
+        ("kube-prometheus-stack.alertmanager.namespaceOverride=alerting", namespace_peer("alerting")),
+        ("kube-prometheus-stack.grafana.namespaceOverride=dashboards", namespace_peer("dashboards")),
+        ("globalConfig.prometheus_url=http://prometheus.monitoring.svc.cluster.local:9090", namespace_peer("monitoring")),
+        ("globalConfig.alertmanager_url=http://alertmanager.alerting.svc:9093", namespace_peer("alerting")),
+        ("globalConfig.prometheus_url=http://prometheus.true.svc:9090", namespace_peer("true")),
+    ],
+)
+def test_strict_network_policy_peers_allowed_both_ways(values, peer):
+    spec = strict_network_policy(["--set", values])
+    assert peer in spec["ingress"][0]["from"]
+    assert peer in spec["egress"][0]["to"]
+    assert {rule["port"] for rule in spec["egress"][1]["ports"]} == {53, 5353, 443, 6443}
+
+
+@pytest.mark.parametrize(
+    "values,ports",
+    [
+        ("globalConfig.prometheus_url=https://prometheus.example.com:9090", {9090}),
+        ("globalConfig.prometheus_url=http://prometheus.example.com", {80}),
+        ("globalConfig.prometheus_url=https://prometheus.example.com", set()),
+        ("globalConfig.alertmanager_url=https://alertmanager.example.com:9093", {9093}),
+        (f"sinksConfig[1].robusta_sink.token={ON_PREM_TOKEN}", {8000}),
+    ],
+)
+def test_strict_network_policy_egress_ports_follow_configuration(values, ports):
+    egress_ports = {rule["port"] for rule in strict_network_policy(["--set-string", values])["egress"][1]["ports"]}
+    assert egress_ports == {53, 5353, 443, 6443} | ports
+
+
+def test_strict_network_policy_keeps_extra_rules():
+    extra_rule = "ports[0].port=8428"
+    extra_args = ["--set", f"runner.networkPolicy.extraIngress[0].{extra_rule},runner.networkPolicy.extraEgress[0].{extra_rule}"]
+    spec = strict_network_policy(extra_args)
+    assert spec["ingress"][-1] == spec["egress"][-1] == {"ports": [{"port": 8428}]}
+
+
 def holmes_pod_annotations(extra_args: Optional[List[str]] = None) -> dict:
     cmd = [
         "helm",

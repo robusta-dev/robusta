@@ -255,3 +255,42 @@ https://18ac614b2d7fbbb3c7a7789b946506e1@o4510692373299200.ingest.de.sentry.io/4
 {{- else -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Where the configured Prometheus, Alertmanager and Robusta store live, one per line: namespace=NAME for in-cluster services, port=NUMBER for the rest.
+*/}}
+{{- define "robusta.runnerConfiguredEndpoints" -}}
+{{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url -}}
+{{- range .Values.sinksConfig }}
+{{- $urls = append $urls (dig "token" "" (.robusta_sink | default dict) | b64dec | fromJson | dig "store_url" "") }}
+{{- end -}}
+{{- range compact $urls }}
+{{- $host := regexReplaceAll "^https?://([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
+{{- if regexMatch "^[^.]+\\.[^.]+\\.svc([.:]|$)" $host }}
+{{- printf "namespace=%s\n" (index (splitList "." $host) 1) }}
+{{- else if $host }}
+{{- printf "port=%s\n" (regexFind ":[0-9]+$" $host | trimPrefix ":" | default (ternary "80" "443" (hasPrefix "http://" .))) }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Peers the runner NetworkPolicy allows: the release namespace, namespaces of bundled charts and configured in-cluster integrations, and allowedCidrs.
+*/}}
+{{- define "robusta.runnerNetworkPolicyPeers" -}}
+{{- $prometheusStack := index .Values "kube-prometheus-stack" -}}
+{{- $namespaces := list $prometheusStack.namespaceOverride (dig "alertmanager" "namespaceOverride" "" $prometheusStack) (dig "grafana" "namespaceOverride" "" $prometheusStack) -}}
+{{- range regexFindAll "namespace=[^\n]+" (include "robusta.runnerConfiguredEndpoints" .) -1 }}
+{{- $namespaces = append $namespaces (trimPrefix "namespace=" .) }}
+{{- end -}}
+- podSelector: {}
+{{- range $namespaces | compact | uniq }}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ . | quote }}
+{{- end }}
+{{- range .Values.runner.networkPolicy.allowedCidrs }}
+- ipBlock:
+    cidr: {{ . }}
+{{- end }}
+{{- end -}}

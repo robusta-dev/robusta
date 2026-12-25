@@ -743,6 +743,13 @@ runner:
     # DISABLE_ALERTMANAGER_DISCOVERY) - entries in runner.additional_env_vars override them.
     # See docs: "RBAC: Namespace-Scoped Runner". Default false = cluster-wide, as always.
     namespaceScoped: false
+  # See docs: "Runner Network Policy"
+  networkPolicy:
+    enabled: true
+    strict: false
+    allowedCidrs: []
+    extraIngress: []
+    extraEgress: []
   # set to override global.imagePullSecrets for the runner; leave empty to inherit the global
   imagePullSecrets: []
   extraVolumes: []
