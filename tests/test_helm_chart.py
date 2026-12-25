@@ -526,10 +526,10 @@ def test_network_policy_can_be_disabled():
     assert get_doc(render_full_chart(["--set", "runner.networkPolicy.enabled=false"]), "NetworkPolicy") is None
 
 
-def test_basic_network_policy_restricts_only_ingress_port():
+def test_basic_network_policy_restricts_only_ingress():
     policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
     assert policy["spec"]["policyTypes"] == ["Ingress"]
-    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}]}]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}], "from": [{"podSelector": {}}]}]
 
 
 def test_strict_network_policy_restricts_egress():

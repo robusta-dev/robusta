@@ -180,11 +180,11 @@ The chart creates a NetworkPolicy for the runner by default, at the basic level.
         enabled: true   # false to remove the policy
         strict: false   # true for the strict level
 
-**Basic** (``strict: false``) only restricts inbound traffic to the runner's port (TCP 5000) and adds no outbound restrictions, so it does not break outbound connectivity.
+**Basic** (``strict: false``) limits inbound traffic to the runner's port (TCP 5000) from pods in the Robusta namespace, and adds no outbound restrictions, so it does not break outbound connectivity.
 
-**Strict** (``strict: true``) also limits inbound traffic to pods in the Robusta namespace, and outbound traffic to pods in the Robusta namespace, DNS (53, 5353) and HTTPS (443, 6443 for the Kubernetes API). Everything the chart bundles (kubewatch, HolmesGPT, Prometheus, Alertmanager, Grafana) stays allowed in both directions, including when moved with ``namespaceOverride``. The Robusta platform, relay and data store are reached over HTTPS, so they stay allowed too; a self-hosted platform served over plain HTTP needs its address in ``allowedCidrs``. Standard NetworkPolicies cannot filter by hostname, so HTTPS is allowed to any address — use the :ref:`firewall-allowlist` for per-host filtering.
+**Strict** (``strict: true``) also limits outbound traffic to pods in the Robusta namespace, DNS (53, 5353) and HTTPS (443, 6443 for the Kubernetes API). Everything the chart bundles (kubewatch, HolmesGPT, Prometheus, Alertmanager, Grafana) stays allowed in both directions, including when moved with ``namespaceOverride``. The Robusta platform, relay and data store are reached over HTTPS, so they stay allowed too; a self-hosted platform served over plain HTTP needs its address in ``allowedCidrs``. Standard NetworkPolicies cannot filter by hostname, so HTTPS is allowed to any address — use the :ref:`firewall-allowlist` for per-host filtering.
 
-With the strict level, allow addresses outside the cluster in both directions with ``allowedCidrs``: the runner accepts alerts from them on port 5000 and can reach them on any port. For example, an external Alertmanager and Prometheus:
+Allow addresses outside the cluster with ``allowedCidrs``: the runner accepts alerts from them on port 5000 and, with the strict level, can reach them on any port. For example, an external Alertmanager and Prometheus:
 
 .. code-block:: yaml
 
@@ -220,7 +220,7 @@ Standard NetworkPolicies cannot match hostnames or URLs, so list the IP ranges t
               - port: 9090
               - port: 9093
 
-Connections to review before enabling the strict level:
+Connections to review. Inbound rows apply to both levels, outbound rows to the strict level only:
 
 .. list-table::
    :header-rows: 1

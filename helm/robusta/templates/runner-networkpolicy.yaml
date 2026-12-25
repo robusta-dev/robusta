@@ -22,10 +22,8 @@ spec:
     - ports:
         - port: 5000
           protocol: TCP
-      {{- if $strict }}
       from:
         {{- include "robusta.runnerNetworkPolicyPeers" . | nindent 8 }}
-      {{- end }}
     {{- with .Values.runner.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
