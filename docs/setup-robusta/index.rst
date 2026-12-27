@@ -18,6 +18,7 @@
    upgrade
    tuning-performance
    json-logging
+   runner-api-authentication
    configuration-secrets
    openshift
    read-only-service-account
