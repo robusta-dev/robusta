@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * Shell access to your Nagios host with permission to edit ``commands.cfg`` and ``contacts.cfg``.
 
@@ -73,4 +73,4 @@ Add ``robusta`` to the ``contact_groups`` you want to forward.
 Verify
 ------
 
-Acknowledge a test problem to fire a notification. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Acknowledge a test problem to fire a notification. The event should appear on the **Incoming events** page and on the Robusta timeline.

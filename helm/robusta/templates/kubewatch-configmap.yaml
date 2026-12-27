@@ -9,5 +9,9 @@ data:
     handler:
       cloudevent:
         url: "http://{{ include "robusta.fullname" . }}-runner:80/api/handle"
+        {{- if dig "enabled" true (.Values.runner.apiAuth | default dict) }}
+        headers:
+          X-API-Key: {{ `"{{ env.RUNNER_API_KEY }}"` }}
+        {{- end }}
 {{ toYaml .Values.kubewatch.config | indent 4 }}
 {{- end }} # kubewatch.enabled

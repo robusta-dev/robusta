@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * Azure ``Contributor`` access to the resource group hosting the Action Group.
 
@@ -37,4 +37,4 @@ Action Group webhook receivers do not allow custom headers, so authenticate via 
 Verify
 ------
 
-Use the action group's **Test** option. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use the action group's **Test** option. The event should appear on the **Incoming events** page and on the Robusta timeline.

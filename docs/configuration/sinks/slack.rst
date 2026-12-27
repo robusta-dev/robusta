@@ -10,7 +10,7 @@ Slack
 
    - **Chat** — ``@mention`` the bot in any channel to investigate issues on demand; it replies in the thread.
    - **Alerts** — let `Alerts Triage <https://platform.robusta.dev/holmes/alerts-triage>`_ automatically investigate incoming alerts and post the findings to Slack.
-   - **Custom events** — use :ref:`Triggered Workflows <defining-playbooks>` to react to arbitrary events and notify Slack.
+   - **Custom events** — use `Triggered Workflows <https://platform.robusta.dev/holmes/triggered-workflows>`_ to react to arbitrary events and notify Slack.
 
    These are separate flows that share the same bot: chat is interactive, while Alerts Triage and Triggered Workflows run automatically.
 

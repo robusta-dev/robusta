@@ -20,7 +20,7 @@ Send Grafana alerts to Robusta's Timeline for visualization and AI investigation
 
 To configure it:
 
-1. Get your Robusta ``account_id`` from the Robusta UI under **Settings → General**.
+1. Get your Robusta ``account_id`` from the Robusta UI under **Settings → Workspace**.
 
 2. Create an ``api key``
 

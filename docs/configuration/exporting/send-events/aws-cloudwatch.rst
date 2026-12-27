@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * AWS account permissions to create Lambda functions and SNS topics.
 
@@ -63,4 +63,4 @@ Alternatively, if you already use **Amazon EventBridge → API destination**, po
 Verify
 ------
 
-Use the **Test alarm** action in CloudWatch. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use the **Test alarm** action in CloudWatch. The event should appear on the **Incoming events** page and on the Robusta timeline.

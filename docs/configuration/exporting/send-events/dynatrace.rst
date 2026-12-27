@@ -7,7 +7,7 @@ Prerequisites
 -------------
 
 * A Robusta account with API access.
-* Your Robusta ``account_id``, found in the Robusta UI under **Settings → General**.
+* Your Robusta ``account_id``, found in the Robusta UI under **Settings → Workspace**.
 * A Robusta API key with ``Read/Write`` access to alerts.
 * A Dynatrace admin able to add problem notifications.
 
@@ -37,4 +37,4 @@ Configure Dynatrace
 Verify
 ------
 
-Use the **Send test notification** button. The event should appear in **Settings → Delivery Log** and on the Robusta timeline.
+Use the **Send test notification** button. The event should appear on the **Incoming events** page and on the Robusta timeline.
