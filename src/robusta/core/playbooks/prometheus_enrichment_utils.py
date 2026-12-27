@@ -67,9 +67,10 @@ def __prepare_promql_query(provided_labels: Dict[Any, Any], promql_query_templat
     return promql_query
 
 
-def get_node_internal_ip(node: Node) -> str:
-    internal_ip = next(addr.address for addr in node.status.addresses if addr.type == "InternalIP")
-    return internal_ip
+def get_node_internal_ip(node: Node) -> Optional[str]:
+    if not node.status or not node.status.addresses:
+        return None
+    return next((addr.address for addr in node.status.addresses if addr.type == "InternalIP"), None)
 
 
 def run_prometheus_query_range(
