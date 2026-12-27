@@ -45,6 +45,12 @@ def test_senders_and_runner_read_the_same_key(kind, name):
     assert container_env(render_chart(), kind, name)["RUNNER_API_KEY"]["valueFrom"] == KEY_FROM_SECRET
 
 
+def test_forwarder_sends_the_key():
+    config_map = next(doc for doc in render_chart() if doc["metadata"]["name"] == "robusta-kubewatch-config")
+    forwarder_config = yaml.safe_load(config_map["data"][".kubewatch.yaml"])
+    assert forwarder_config["handler"]["cloudevent"]["headers"] == {"X-API-Key": "{{ env.RUNNER_API_KEY }}"}
+
+
 def test_bundled_alertmanager_sends_the_key():
     docs = render_chart()
     alertmanager = next(doc for doc in docs if doc["kind"] == "Alertmanager")
