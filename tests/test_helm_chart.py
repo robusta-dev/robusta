@@ -475,7 +475,7 @@ def test_krr_cronjob_own_settings(tmp_path):
     assert job["metadata"]["annotations"] == job["spec"]["template"]["metadata"]["annotations"] == {"team": "test"}
     assert container["image"] == "registry.example/krr:v1"
     assert container["resources"] == {"requests": {"memory": "2Gi"}, "limits": {"memory": "3Gi"}}
-    assert [var["name"] for var in container["env"]] == ["PROMETHEUS_TOKEN"]
+    assert [var["name"] for var in container["env"]] == ["RUNNER_API_KEY", "RUNNER_API_AUTH_CHECKSUM", "PROMETHEUS_TOKEN"]
     assert container["envFrom"] == [{"secretRef": {"name": "krr-env"}}]
 
 
