@@ -1,5 +1,5 @@
 # To regenerate, replace everything below these two lines with the output of:
-# echo "poetry==2.3.3" | uv pip compile - --quiet --generate-hashes --no-annotate --no-header --python-version 3.11 --python-platform linux --exclude-newer 2026-12-15T00:00:00Z
+# echo "poetry==2.3.4" | uv pip compile - --quiet --generate-hashes --no-annotate --no-header --python-version 3.11 --python-platform linux --exclude-newer 2026-12-15T00:00:00Z
 anyio==4.16.0 \
     --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
@@ -671,9 +671,9 @@ pkginfo==1.13.3 \
 platformdirs==4.15.0 \
     --hash=sha256:163c3011ee2daaa9d328c98cbab692058fc4e2e1a87493ce6297cb799624cfd7 \
     --hash=sha256:9eec30ef2018b9ce6c5644a64c9d87b3dbc2329dd759747bc61e5683238971c4
-poetry==2.3.3 \
-    --hash=sha256:dbbbd77c3c2782aed85be6f5cb00e7803d1e36376709d58b80f96686e601290b \
-    --hash=sha256:fbffbca25cec43218779b60a1f754916d2f3d54f9642d66cf12729646c36edb7
+poetry==2.3.4 \
+    --hash=sha256:2755806ed8a9f31340ea1b5f0e507da54c96437647ebf2873b6ca349be04e231 \
+    --hash=sha256:b293572d366569360c79d7caa6980c9b404d2b89530ed451a5b4570d248de3af
 poetry-core==2.3.2 \
     --hash=sha256:20cb71be27b774628da9f384effd9183dfceb53bcef84063248a8672aa47031f \
     --hash=sha256:23df641b64f87fbb4ce1873c1915a4d4bb1b7d808c596e4307edc073e68d7234
