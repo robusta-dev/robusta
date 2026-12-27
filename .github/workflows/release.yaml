@@ -130,36 +130,6 @@ jobs:
             --push \
             .
 
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: 3.11
-
-      - name: Install Poetry
-        run: |
-          python -m venv "$RUNNER_TEMP/poetry"
-          "$RUNNER_TEMP/poetry/bin/pip" install --require-hashes --only-binary :all: -r .github/poetry-requirements.txt
-          mkdir "$RUNNER_TEMP/poetry-bin"
-          ln -s "$RUNNER_TEMP/poetry/bin/poetry" "$RUNNER_TEMP/poetry-bin/poetry"
-          echo "$RUNNER_TEMP/poetry-bin" >> "$GITHUB_PATH"
-
-      - name: Prepare pypi dist
-        run: |
-          poetry config virtualenvs.create false
-          poetry build
-          python3 scripts/check_package_files.py --strip src/ dist/*
-
-      - name: Publish pypi dist
-        env:
-          POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_PROJECT_TOKEN }}
-        run: |
-          # a re-run skips the files that an earlier attempt already uploaded
-          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
-            poetry publish
-          else
-            poetry publish --skip-existing
-          fi
-
       - name: Save artifact with helm chart
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
