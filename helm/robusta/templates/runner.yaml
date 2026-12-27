@@ -114,6 +114,7 @@ spec:
           - name: ALERTS_WORKERS_POOL
             value: "True"
           {{- end }}
+          {{- include "robusta.apiAuthEnv" . | nindent 10 }}
           - name: RUNNER_VERSION
             value: {{ .Chart.AppVersion }}
           - name: CERTIFICATE
