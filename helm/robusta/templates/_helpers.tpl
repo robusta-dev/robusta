@@ -275,7 +275,7 @@ Where the configured Prometheus, Alertmanager and Robusta store live, one per li
 {{- end -}}
 
 {{/*
-Peers the runner NetworkPolicy allows: the release namespace, namespaces of bundled charts and configured in-cluster integrations, and allowedCidrs.
+Peers the runner NetworkPolicy allows besides the release namespace: namespaces of bundled charts and configured in-cluster integrations, and allowedCidrs.
 */}}
 {{- define "robusta.runnerNetworkPolicyPeers" -}}
 {{- $prometheusStack := index .Values "kube-prometheus-stack" -}}
@@ -283,7 +283,6 @@ Peers the runner NetworkPolicy allows: the release namespace, namespaces of bund
 {{- range regexFindAll "namespace=[^\n]+" (include "robusta.runnerConfiguredEndpoints" .) -1 }}
 {{- $namespaces = append $namespaces (trimPrefix "namespace=" .) }}
 {{- end -}}
-- podSelector: {}
 {{- range $namespaces | compact | uniq }}
 - namespaceSelector:
     matchLabels:

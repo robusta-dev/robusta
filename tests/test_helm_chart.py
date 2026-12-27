@@ -520,6 +520,10 @@ def test_openshift_scc_rendering():
 
 ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
 NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml"]
+BUNDLED_CALLERS = [
+    {"podSelector": {"matchExpressions": [{"key": "app", "operator": "In", "values": ["release-name-forwarder", "krr.robusta.dev"]}]}},
+    {"podSelector": {"matchExpressions": [{"key": "app.kubernetes.io/name", "operator": "In", "values": ["alertmanager", "prometheus"]}]}},
+]
 
 
 def test_network_policy_can_be_disabled():
@@ -529,14 +533,15 @@ def test_network_policy_can_be_disabled():
 def test_basic_network_policy_restricts_only_ingress():
     policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
     assert policy["spec"]["policyTypes"] == ["Ingress"]
-    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}], "from": [{"podSelector": {}}]}]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}], "from": BUNDLED_CALLERS}]
 
 
 def test_strict_network_policy_restricts_egress():
     policy = get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"]), "NetworkPolicy")
     egress_ports = {rule["port"] for rule in policy["spec"]["egress"][1]["ports"]}
     assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
-    assert policy["spec"]["ingress"][0]["from"] == [{"podSelector": {}}]
+    assert policy["spec"]["ingress"][0]["from"] == BUNDLED_CALLERS
+    assert policy["spec"]["egress"][0]["to"] == [{"podSelector": {}}]
     assert egress_ports == {53, 5353, 443, 6443}
 
 

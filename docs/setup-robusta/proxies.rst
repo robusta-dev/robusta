@@ -180,9 +180,9 @@ The chart creates a NetworkPolicy for the runner by default, at the basic level.
         enabled: true   # false to remove the policy
         strict: false   # true for the strict level
 
-**Basic** (``strict: false``) limits inbound traffic to the runner's port (TCP 5000) from pods in the Robusta namespace, and adds no outbound restrictions, so it does not break outbound connectivity.
+**Basic** (``strict: false``) limits inbound traffic to the runner's port (TCP 5000) from the pods the chart bundles that call it (kubewatch, Alertmanager, Prometheus and the KRR CronJob), and adds no outbound restrictions, so it does not break outbound connectivity.
 
-**Strict** (``strict: true``) also limits outbound traffic to pods in the Robusta namespace, DNS (53, 5353) and HTTPS (443, 6443 for the Kubernetes API). Everything the chart bundles (kubewatch, HolmesGPT, Prometheus, Alertmanager, Grafana) stays allowed in both directions, including when moved with ``namespaceOverride``. The Robusta platform, relay and data store are reached over HTTPS, so they stay allowed too; a self-hosted platform served over plain HTTP needs its address in ``allowedCidrs``. Standard NetworkPolicies cannot filter by hostname, so HTTPS is allowed to any address — use the :ref:`firewall-allowlist` for per-host filtering.
+**Strict** (``strict: true``) also limits outbound traffic to pods in the Robusta namespace, DNS (53, 5353) and HTTPS (443, 6443 for the Kubernetes API). Everything the chart bundles (HolmesGPT, Prometheus, Alertmanager, Grafana) stays reachable, including when moved with ``namespaceOverride``. The Robusta platform, relay and data store are reached over HTTPS, so they stay allowed too; a self-hosted platform served over plain HTTP needs its address in ``allowedCidrs``. Standard NetworkPolicies cannot filter by hostname, so HTTPS is allowed to any address — use the :ref:`firewall-allowlist` for per-host filtering.
 
 Allow addresses outside the cluster with ``allowedCidrs``: the runner accepts alerts from them on port 5000 and, with the strict level, can reach them on any port. For example, an external Alertmanager and Prometheus:
 
@@ -231,7 +231,10 @@ Connections to review. Inbound rows apply to both levels, outbound rows to the s
      - How it is allowed
    * - Inbound
      - Bundled Alertmanager, kubewatch, the KRR CronJob and Prometheus scraping the runner
-     - Allowed, same namespace
+     - Allowed, matched by pod label
+   * - Inbound
+     - Other pods in the Robusta namespace, such as your own Alertmanager or webhook sender
+     - ``extraIngress`` with a ``podSelector`` on port 5000 (example below)
    * - Inbound
      - ``kubectl port-forward`` and ``robusta playbooks trigger``
      - Allowed by most network plugins, as the connection comes from the node
@@ -243,7 +246,7 @@ Connections to review. Inbound rows apply to both levels, outbound rows to the s
      - ``extraIngress`` on port 5000 (example above)
    * - Inbound
      - Alertmanager or webhook senders outside the cluster
-     - ``allowedCidrs``
+     - ``allowedCidrs`` (example above)
    * - Outbound
      - Robusta platform, Kubernetes API, HTTPS sinks (Slack, MS Teams, PagerDuty...), git over HTTPS
      - Allowed, ports 443 and 6443
@@ -277,6 +280,20 @@ Connections to review. Inbound rows apply to both levels, outbound rows to the s
    * - Outbound
      - Kubernetes API on another port, webhook or other sinks on a port other than 443, addresses set through environment variables or Secrets instead of the Helm values
      - ``extraEgress`` or ``allowedCidrs``
+
+For your own Alertmanager running in the Robusta namespace:
+
+.. code-block:: yaml
+
+    runner:
+      networkPolicy:
+        extraIngress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: vmalertmanager
+            ports:
+              - port: 5000
 
 For a mail sink and playbook repositories over SSH:
 

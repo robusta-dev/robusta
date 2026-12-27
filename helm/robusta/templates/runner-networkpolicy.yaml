@@ -23,14 +23,25 @@ spec:
         - port: 5000
           protocol: TCP
       from:
-        {{- include "robusta.runnerNetworkPolicyPeers" . | nindent 8 }}
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [{{ include "robusta.fullname" . }}-forwarder, krr.robusta.dev]
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [alertmanager, prometheus]
+        {{- with include "robusta.runnerNetworkPolicyPeers" . }}{{ . | nindent 8 }}{{- end }}
     {{- with .Values.runner.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   {{- if $strict }}
   egress:
     - to:
-        {{- include "robusta.runnerNetworkPolicyPeers" . | nindent 8 }}
+        - podSelector: {}
+        {{- with include "robusta.runnerNetworkPolicyPeers" . }}{{ . | nindent 8 }}{{- end }}
     - ports:
         - port: 53
           protocol: UDP
