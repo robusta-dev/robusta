@@ -298,7 +298,7 @@ Use this manifest to deploy a demo pod that prints to the logs whatever is sent 
             spec:
               containers:
               - name: postlog1
-                image: me-west1-docker.pkg.dev/robusta-development/development/postlog:2.0
+                image: us-central1-docker.pkg.dev/genuine-flight-317411/fixtures/postlog:2.0
                 ports:
                 - containerPort: 8000
                 resources:
