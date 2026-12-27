@@ -4539,4 +4539,4 @@ all = ["Flask", "better-exceptions", "datadog-api-client", "grafana-api", "kafka
 [metadata]
 lock-version = "2.0"
 python-versions = ">=3.11, <3.12"
-content-hash = "0a500df34ef722b1e64ff3094bee74fd5398571c447d3277cac52b8b28e49fde"
+content-hash = "e2e6d269685ef53a4c0dc649e711386f192237fab1e122cd06c67ad056a27bff"
