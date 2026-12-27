@@ -66,6 +66,7 @@ Installation
         production.cloudflare.docker.com
     quay.io                                 # only with bundled kube-prometheus-stack subchart
     ghcr.io                                 # only with bundled kube-prometheus-stack subchart
+    registry.k8s.io                         # only with bundled kube-prometheus-stack subchart
 
 Add-ons
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
