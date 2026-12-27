@@ -8,6 +8,10 @@ on:
         description: Git tag to release. Its commit has to be on master.
         required: true
         type: string
+      commit:
+        description: Full hash of the commit the tag points to.
+        required: true
+        type: string
 
 concurrency:
   group: release-${{ inputs.tag }}
@@ -42,13 +46,17 @@ jobs:
       - name: Select the release commit
         env:
           TAG: ${{ inputs.tag }}
+          COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
-          if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::the tag is not a version"; exit 1
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::the tag is not a version like 1.2.3"; exit 1
           fi
-          # a tag can move, so the commit is read once and everything below builds that commit
           commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+          # the commit is an input, so every attempt of a run builds the same one
+          if [ "$commit" != "$COMMIT" ]; then
+            echo "::error::tag $TAG points to $commit, not to $COMMIT"; exit 1
+          fi
           # GITHUB_SHA is the commit of master that this run started on
           if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
             echo "::error::tag $TAG is not on master; merge its commit first"; exit 1
@@ -144,17 +152,20 @@ jobs:
       - name: Publish pypi dist
         env:
           POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_PROJECT_TOKEN }}
-        run: poetry publish
+        run: |
+          # a re-run skips the files that an earlier attempt already uploaded
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            poetry publish
+          else
+            poetry publish --skip-existing
+          fi
 
       - name: Save artifact with helm chart
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: helm-chart
           path: helm/robusta/
-
-      - name: Upload helm chart
-        run: |
-          cd helm && ./upload_chart.sh
+          overwrite: true
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -168,3 +179,8 @@ jobs:
           helm package helm/robusta
           helm/check_chart_files.sh "robusta-$CHART_VERSION.tgz"
           helm push "robusta-$CHART_VERSION.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
+
+      # Last, because a re-run stops once this chart version is published.
+      - name: Upload helm chart
+        run: |
+          cd helm && ./upload_chart.sh
