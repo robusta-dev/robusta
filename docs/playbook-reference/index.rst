@@ -329,7 +329,7 @@ First, add the custom playbooks as a dictionary into a file named ``app_a_playbo
 
 Then run a Helm upgrade by passing the new file using the ``-f`` flag.
 
-.. code-block:: yaml
+.. code-block:: bash
 
     helm upgrade --install robusta robusta/robusta -f generated_values.yaml -f app_a_playbooks.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
