@@ -302,6 +302,8 @@ Using ``namedCustomPlaybooks``, you can define playbooks by name. This is useful
 
 They are all merged together into a single playbooks list. This allows you to split away the custom playbooks from ``generated_values.yaml`` to separate files and organize your playbooks.
 
+In Robusta 0.57.0 and earlier, named playbooks load only when ``customPlaybooks`` is also set.
+
 First, add the custom playbooks as a dictionary into a file named ``app_a_playbooks.yaml`` as shown below:
 
 

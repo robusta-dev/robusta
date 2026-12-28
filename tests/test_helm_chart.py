@@ -517,6 +517,7 @@ NAMED_PLAYBOOKS = [
     "namedCustomPlaybooks.team-a[0].name=team-a",
     "--set",
     "namedCustomPlaybooks.team-b[0].name=team-b",
+    # A later values file drops a named entry by setting it to null.
     "--set-json",
     "namedCustomPlaybooks.team-c=null",
 ]
