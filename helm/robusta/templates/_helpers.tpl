@@ -155,13 +155,13 @@ active_playbooks:
 {{ toYaml $enabledPriorityPlaybooks | indent 2 }}
 {{- end }}
 
-{{- if .Values.customPlaybooks }}
-{{ toYaml .Values.customPlaybooks | indent 2 }}
-{{- if .Values.namedCustomPlaybooks }}
-{{- range $i, $val := .Values.namedCustomPlaybooks }}
-  {{ toYaml $val | nindent 2 }}
-{{ end -}}
+{{- $customPlaybooks := .Values.customPlaybooks | default list }}
+{{- range $playbooks := .Values.namedCustomPlaybooks }}
+{{- $customPlaybooks = concat $customPlaybooks ($playbooks | default list) }}
 {{- end }}
+
+{{- if $customPlaybooks }}
+{{ toYaml $customPlaybooks | indent 2 }}
 {{- end }}
 
 {{- $builtinPlaybooks := .Values.builtinPlaybooks }}

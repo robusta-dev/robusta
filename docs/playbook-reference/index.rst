@@ -308,22 +308,22 @@ First, add the custom playbooks as a dictionary into a file named ``app_a_playbo
 .. code-block:: yaml
 
     namedCustomPlaybooks:
-    team-a-app-a:
-      - triggers:
-          - on_prometheus_alert:
-              namespace_prefix: "app-a"
-        actions:
-          - create_finding:
-              aggregation_key: "This is app-a - Requires your attention"
-              severity: HIGH
-              title: "Check app-a out"
-              description: "@monitoring.monitoring this is for you"
-    team-b-app-b:
-      - triggers:
-          - on_prometheus_alert:
-              namespace_prefix: "app-b"
-        actions:
-          # Actions for team-b-app-b here
+      team-a-app-a:
+        - triggers:
+            - on_prometheus_alert:
+                namespace_prefix: "app-a"
+          actions:
+            - create_finding:
+                aggregation_key: "This is app-a - Requires your attention"
+                severity: HIGH
+                title: "Check app-a out"
+                description: "@monitoring.monitoring this is for you"
+      team-b-app-b:
+        - triggers:
+            - on_prometheus_alert:
+                namespace_prefix: "app-b"
+          actions:
+            - logs_enricher: {}
 
 Then run a Helm upgrade by passing the new file using the ``-f`` flag.
 
@@ -340,10 +340,10 @@ For example, instead of repeating ``grafana_api_key`` and ``grafana_url``:
 
 .. code-block:: yaml
 
-   globalConfig:
-     cluster_name: "my-staging-cluster"
-     grafana_api_key: "grafana_key_goes_here"
-     grafana_url: http://grafana.namespace.svc
+    globalConfig:
+      cluster_name: "my-staging-cluster"
+      grafana_api_key: "grafana_key_goes_here"
+      grafana_url: http://grafana.namespace.svc
 
     customPlaybooks:
     - triggers:
