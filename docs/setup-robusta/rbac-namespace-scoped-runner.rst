@@ -56,6 +56,7 @@ Add the following to your Helm values:
           value: "false"        # optional
 
     # no playbooks in this mode — many built-in actions need cluster-wide access
+    priorityBuiltinPlaybooks: []
     builtinPlaybooks: []
     customPlaybooks: []
     namedCustomPlaybooks: null  # Helm merges maps, so {} would keep the ones in generated_values.yaml
