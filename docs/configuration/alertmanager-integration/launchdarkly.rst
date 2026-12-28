@@ -133,7 +133,7 @@ To enable Holmes to pull LaunchDarkly changes into the AI assistant, add the fol
 After updating the configuration:
 
 1. Save the ``generated_values.yaml`` file.
-2. Run: ``helm upgrade robusta robusta/robusta -f generated_values.yaml``
+2. Run: ``helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>``
 3. Restart the Holmes pod to pick up the new environment variable.
 
 This enables Holmes to access and analyze LaunchDarkly feature flag changes, allowing you to ask questions like:

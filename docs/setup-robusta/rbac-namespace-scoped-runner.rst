@@ -81,6 +81,7 @@ Then install:
     helm upgrade --install robusta robusta/robusta \
       -f generated_values.yaml \
       -f scoped-values.yaml \
+      --set clusterName=<YOUR_CLUSTER_NAME> \
       -n robusta --create-namespace
 
 For multiple instances, repeat per namespace with a **unique** ``clusterName`` per install (each

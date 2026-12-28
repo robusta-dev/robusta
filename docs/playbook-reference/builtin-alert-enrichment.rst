@@ -84,7 +84,7 @@ After adding these values, perform a Helm upgrade:
 
 .. code-block:: bash
 
-    helm upgrade robusta robusta/robusta -f values.yaml
+    helm upgrade robusta robusta/robusta -f values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 Example: Before and After Censoring
 ------------------------------------

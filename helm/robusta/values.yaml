@@ -68,7 +68,7 @@ globalConfig:
   # Custom labels to add to PrometheusRule metadata for alert selection
   prometheus_rule_custom_labels: {}
 
-# see https://docs.robusta.dev/master/user-guide/configuration/additional-settings.html#relabel-prometheus-alerts
+# see https://docs.robusta.dev/master/configuration/alertmanager-integration/customize-labels-priorities.html#relabel-prometheus-alerts
 alertRelabel: []
 
 # Command actions: actions that run commands or start jobs in your cluster, or send HTTP requests. They run only from

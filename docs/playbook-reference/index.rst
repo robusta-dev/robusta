@@ -329,7 +329,7 @@ Then run a Helm upgrade by passing the new file using the ``-f`` flag.
 
 .. code-block:: yaml
 
-    helm upgrade --install robusta -f generated_values.yaml -f app_a_playbooks.yaml
+    helm upgrade --install robusta robusta/robusta -f generated_values.yaml -f app_a_playbooks.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 Global Configuration
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
