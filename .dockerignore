@@ -9,3 +9,4 @@
 !bin/go-cve-rebuild/
 **/__pycache__
 **/*.pyc
+**/.DS_Store
