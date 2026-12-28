@@ -58,6 +58,7 @@ Add the following to your Helm values:
     # no playbooks in this mode — many built-in actions need cluster-wide access
     builtinPlaybooks: []
     customPlaybooks: []
+    namedCustomPlaybooks: null  # Helm merges maps, so {} would keep the ones in generated_values.yaml
     enablePlatformPlaybooks: false
 
     # Robusta-managed Prometheus alerts sync PrometheusRule CRs in the installation

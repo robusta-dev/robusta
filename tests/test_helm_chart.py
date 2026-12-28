@@ -518,7 +518,7 @@ NAMED_PLAYBOOKS = [
     "--set",
     "namedCustomPlaybooks.team-b[0].name=team-b",
     "--set-json",
-    "namedCustomPlaybooks.team-c=[]",
+    "namedCustomPlaybooks.team-c=null",
 ]
 
 
