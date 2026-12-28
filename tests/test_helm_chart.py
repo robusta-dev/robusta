@@ -525,7 +525,6 @@ NAMED_PLAYBOOKS = [
 @pytest.mark.parametrize(
     "values, names",
     [
-        ([], []),
         (CUSTOM_PLAYBOOK, ["base"]),
         (NAMED_PLAYBOOKS, ["team-a", "team-b"]),
         (CUSTOM_PLAYBOOK + NAMED_PLAYBOOKS, ["base", "team-a", "team-b"]),

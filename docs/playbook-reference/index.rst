@@ -341,7 +341,6 @@ For example, instead of repeating ``grafana_api_key`` and ``grafana_url``:
 .. code-block:: yaml
 
     globalConfig:
-      cluster_name: "my-staging-cluster"
       grafana_api_key: "grafana_key_goes_here"
       grafana_url: http://grafana.namespace.svc
 
