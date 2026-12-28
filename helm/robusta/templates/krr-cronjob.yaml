@@ -43,7 +43,7 @@ spec:
           {{- end }}
           containers:
           - name: krr
-            image: {{ $krr.image | default (printf "%s/krr:v1.30.0" .Values.image.registry) }}
+            image: {{ $krr.image | default (printf "%s/krr:v2.0.0" .Values.image.registry) }}
             imagePullPolicy: Always
             {{- if .Values.runner.setKRRSecurityContext }}
             securityContext:

@@ -59,13 +59,14 @@ Installation
 
     # Install / upgrade (only needed during helm install/upgrade and image pulls)
     robusta-charts.storage.googleapis.com   # Robusta Helm chart repository
-    *.docker.io                             # default registry for robustadev/* images
+    us-central1-docker.pkg.dev              # Robusta, kubewatch, KRR and HolmesGPT MCP server images
+    *.docker.io                             # HolmesGPT, chart versions that pull robustadev/* images, and the bundled kube-prometheus-stack subchart
         registry-1.docker.io
         auth.docker.io
         production.cloudflare.docker.com
-    us-central1-docker.pkg.dev              # HolmesGPT MCP server images and bundled tooling
     quay.io                                 # only with bundled kube-prometheus-stack subchart
     ghcr.io                                 # only with bundled kube-prometheus-stack subchart
+    registry.k8s.io                         # only with bundled kube-prometheus-stack subchart
 
 Add-ons
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
