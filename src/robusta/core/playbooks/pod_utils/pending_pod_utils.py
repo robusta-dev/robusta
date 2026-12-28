@@ -74,7 +74,7 @@ class PendingPodReason(str, Enum):
 class PendingInvestigator:
     configs = [
         {
-            "err_templates": [".*(Insufficient [^\/]+\/gpu).*"],
+            "err_templates": [r".*(Insufficient [^\/]+\/gpu).*"],
             "reason": PendingPodReason.NotEnoughGPU,
         },
         {
@@ -143,7 +143,7 @@ class PendingInvestigator:
         if pod_event.reason != "FailedScheduling":
             return False
 
-        regex_string = "\d+\/\d+( nodes are available\:).*"
+        regex_string = r"\d+\/\d+( nodes are available\:).*"
         return bool(re.match(regex_string, pod_event.note))
 
     def get_reason_from_failed_scheduling_event_message(self, event_message: str) -> List[PendingPodReason]:
