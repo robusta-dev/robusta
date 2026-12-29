@@ -6,6 +6,7 @@ authors = ["Arik Alon <arikalon1@users.noreply.github.com>"]
 packages = [
     { include = "robusta", from = "src" },
 ]
+requires-poetry = ">=2.4.0"  # older versions ignore min-release-age in poetry.toml
 
 [tool.black]
 line-length = 120

@@ -60,6 +60,8 @@ CVE-YYYY-YYYYY (High): Package Y - affects >=2.0.0,<2.1.0
 
 ### 3. Python Dependency Patches
 
+Poetry skips versions released less than 7 days ago; `poetry.toml` says how to take a fix sooner.
+
 Two main strategies:
 
 **Strategy A: Direct Upgrade (Preferred)**

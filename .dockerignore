@@ -1,6 +1,7 @@
 # Only the paths the Dockerfile copies.
 *
 !pyproject.toml
+!poetry.toml
 !poetry.lock
 !.github/poetry-requirements.txt
 !src/

@@ -31,7 +31,8 @@ RUN poetry config virtualenvs.create false
 RUN pip3 install --no-cache-dir ruamel.yaml.clib==0.2.8
 
 # Install project dependencies
-COPY pyproject.toml poetry.lock /app/
+# poetry.toml: its wait also covers what is needed to build packages that have no wheel.
+COPY pyproject.toml poetry.toml poetry.lock /app/
 RUN poetry install --no-root --without dev --extras "all"
 
 # Copy project source code

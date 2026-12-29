@@ -9,7 +9,7 @@ repos:
 
   # Same Poetry version as .github/poetry-requirements.txt, which CI and the Dockerfile install
   - repo: https://github.com/python-poetry/poetry
-    rev: 7c7af71ba206dadd2ff7eda19b9a4c90c4349754  # frozen: 2.3.4
+    rev: 07025d0628a2d7b3af9650cefef645bac5bbd290  # frozen: 2.5.3
     hooks:
       - id: poetry-check
       - id: poetry-lock

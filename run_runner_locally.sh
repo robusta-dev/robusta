@@ -1,9 +1,6 @@
 #!/bin/bash
 set -e
 
-# IMPORTANT: this script was tested with poetry 1.4.2
-# Run `poetry self update 1.4.2` or try other versions at your own risk!
-
 FAST_MODE=0
 for arg in "$@"
 do
