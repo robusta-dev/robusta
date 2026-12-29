@@ -1,4 +1,5 @@
 from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
 from postgrest.types import ReturnMethod
 from supabase import Client
@@ -104,11 +105,13 @@ class TableStore:
     def agent_set_account_resource_status_v1(self, _cluster: str, _status: Dict[str, Any]) -> None:
         self.client.table("AccountResourceStatus").upsert(_status).execute()
 
-    def agent_create_session_token_v1(self, _token: str) -> None:
+    def agent_create_session_token_v1(self) -> str:
+        token = str(uuid4())
         self.client.table("AuthTokens").insert(
-            {"account_id": self.account_id, "user_id": self.user_id, "token": _token, "type": "RUNNER"},
+            {"account_id": self.account_id, "user_id": self.user_id, "token": token, "type": "RUNNER"},
             returning=ReturnMethod.minimal,
         ).execute()
+        return token
 
     def agent_cluster_has_findings_v1(self, _cluster: str) -> bool:
         issues = self.client.table("Issues").select("id").eq("account_id", self.account_id).eq("cluster", _cluster)

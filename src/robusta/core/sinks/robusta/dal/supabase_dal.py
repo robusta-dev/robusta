@@ -8,7 +8,6 @@ import threading
 import weakref
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
-from uuid import uuid4
 from cachetools import TTLCache
 import httpx
 import requests
@@ -802,6 +801,4 @@ class SupabaseDal(AccountResourceFetcher):
         return session_token
     
     def create_session_token(self) -> str:
-        token = str(uuid4())
-        self.__call_store("agent_create_session_token_v1", {"_token": token})
-        return token
+        return self.__call_store("agent_create_session_token_v1", {})
