@@ -27,19 +27,58 @@ class TableStore:
     def __scan_meta(self, _scan_id: str, values: Dict[str, Any]) -> None:
         self.client.table("ScansMeta").update(values).eq("scan_id", _scan_id).execute()
 
-    def agent_upsert_inventory_v1(self, _cluster: str, _table: str, _rows: List[Dict[str, Any]]) -> None:
-        if _rows:
-            self.client.table(_table).upsert(_rows, returning=ReturnMethod.minimal).execute()
+    def __upsert(self, table: str, rows: List[Dict[str, Any]]) -> None:
+        if rows:
+            self.client.table(table).upsert(rows, returning=ReturnMethod.minimal).execute()
 
-    def agent_prune_inventory_v1(self, _cluster: str, _table: str, _keys: List[str]) -> None:
-        key_column = INVENTORY_COLUMNS[_table][1]
-        stored_rows = self.__cluster_rows(self.client.table(_table).select(key_column), _table, _cluster).execute().data
-        for stored_key in {row[key_column] for row in stored_rows} - set(_keys):
-            self.agent_delete_inventory_v1(_cluster, _table, stored_key)
+    def __prune(self, table: str, cluster: str, keys: List[str]) -> None:
+        key_column = INVENTORY_COLUMNS[table][1]
+        stored_rows = self.__cluster_rows(self.client.table(table).select(key_column), table, cluster).execute().data
+        for stored_key in {row[key_column] for row in stored_rows} - set(keys):
+            self.__delete(table, cluster, stored_key)
 
-    def agent_delete_inventory_v1(self, _cluster: str, _table: str, _key: str) -> None:
-        delete = self.client.table(_table).delete(returning=ReturnMethod.minimal)
-        self.__cluster_rows(delete, _table, _cluster).eq(INVENTORY_COLUMNS[_table][1], _key).execute()
+    def __delete(self, table: str, cluster: str, key: str) -> None:
+        delete = self.client.table(table).delete(returning=ReturnMethod.minimal)
+        self.__cluster_rows(delete, table, cluster).eq(INVENTORY_COLUMNS[table][1], key).execute()
+
+    def agent_upsert_services_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Services", _rows)
+
+    def agent_prune_services_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Services", _cluster, _keys)
+
+    def agent_delete_service_v1(self, _cluster: str, _service_key: str) -> None:
+        self.__delete("Services", _cluster, _service_key)
+
+    def agent_upsert_nodes_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Nodes", _rows)
+
+    def agent_prune_nodes_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Nodes", _cluster, _keys)
+
+    def agent_delete_node_v1(self, _cluster: str, _name: str) -> None:
+        self.__delete("Nodes", _cluster, _name)
+
+    def agent_upsert_jobs_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Jobs", _rows)
+
+    def agent_prune_jobs_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Jobs", _cluster, _keys)
+
+    def agent_delete_job_v1(self, _cluster: str, _service_key: str) -> None:
+        self.__delete("Jobs", _cluster, _service_key)
+
+    def agent_upsert_namespaces_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Namespaces", _rows)
+
+    def agent_prune_namespaces_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Namespaces", _cluster, _keys)
+
+    def agent_delete_namespace_v1(self, _cluster: str, _name: str) -> None:
+        self.__delete("Namespaces", _cluster, _name)
+
+    def agent_upsert_openshift_groups_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("OpenshiftGroups", _rows)
 
     def agent_persist_finding_v1(self, _cluster: str, _issue: Dict[str, Any], _evidence: List[Dict[str, Any]]) -> None:
         for evidence in _evidence:
