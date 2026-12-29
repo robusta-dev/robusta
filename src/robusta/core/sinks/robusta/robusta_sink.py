@@ -397,29 +397,30 @@ class RobustaSink(SinkBase, EventHandler):
                 self.__errors.append("ERROR_DISCOVERY_OOM")
 
     def __publish_new_nodes(self, current_nodes: List[NodeInfo]):
-        full_sync = self.__start_full_sync("nodes", self.__nodes_cache)
-        # convert to map
-        curr_nodes = {}
-        for node in current_nodes:
-            curr_nodes[node.name] = node
+        with self.services_publish_lock:
+            full_sync = self.__start_full_sync("nodes", self.__nodes_cache)
+            # convert to map
+            curr_nodes = {}
+            for node in current_nodes:
+                curr_nodes[node.name] = node
 
-        # handle deleted nodes
-        updated_nodes: List[NodeInfo] = []
-        cache_keys = list(self.__nodes_cache.keys())
-        for node_name in cache_keys:
-            if not curr_nodes.get(node_name):  # node doesn't exist anymore, delete it
-                self.__safe_delete_node(node_name)
+            # handle deleted nodes
+            updated_nodes: List[NodeInfo] = []
+            cache_keys = list(self.__nodes_cache.keys())
+            for node_name in cache_keys:
+                if not curr_nodes.get(node_name):  # node doesn't exist anymore, delete it
+                    self.__safe_delete_node(node_name)
 
-        # new or changed nodes
-        for node_name in curr_nodes.keys():
-            updated_node = curr_nodes.get(node_name)
-            if full_sync or self.__nodes_cache.get(node_name) != updated_node:  # node not in the cache, or changed
-                updated_nodes.append(updated_node)
-                self.__nodes_cache[node_name] = updated_node
+            # new or changed nodes
+            for node_name in curr_nodes.keys():
+                updated_node = curr_nodes.get(node_name)
+                if full_sync or self.__nodes_cache.get(node_name) != updated_node:  # node not in the cache, or changed
+                    updated_nodes.append(updated_node)
+                    self.__nodes_cache[node_name] = updated_node
 
-        self.__discovery_metrics.on_nodes_updated(len(updated_nodes))
+            self.__discovery_metrics.on_nodes_updated(len(updated_nodes))
 
-        self.dal.publish_nodes(updated_nodes, full_sync)
+            self.dal.publish_nodes(updated_nodes, full_sync)
 
     def __safe_delete_node(self, node_name):
         self.__nodes_cache.pop(node_name, None)
@@ -448,28 +449,29 @@ class RobustaSink(SinkBase, EventHandler):
             self.dal.remove_deleted_job(job_info)
 
     def __publish_new_jobs(self, active_jobs: List[JobInfo]):
-        full_sync = self.__start_full_sync("jobs", self.__jobs_cache)
-        # convert to map
-        curr_jobs = {}
-        for job in active_jobs:
-            curr_jobs[job.get_service_key()] = job
+        with self.services_publish_lock:
+            full_sync = self.__start_full_sync("jobs", self.__jobs_cache)
+            # convert to map
+            curr_jobs = {}
+            for job in active_jobs:
+                curr_jobs[job.get_service_key()] = job
 
-        # handle deleted jobs
-        cache_keys = list(self.__jobs_cache.keys())
-        updated_jobs: List[JobInfo] = []
-        for job_key in cache_keys:
-            if not curr_jobs.get(job_key):  # job doesn't exist any more, delete it
-                self.__safe_delete_job(job_key)
+            # handle deleted jobs
+            cache_keys = list(self.__jobs_cache.keys())
+            updated_jobs: List[JobInfo] = []
+            for job_key in cache_keys:
+                if not curr_jobs.get(job_key):  # job doesn't exist any more, delete it
+                    self.__safe_delete_job(job_key)
 
-        # new or changed jobs
-        for job_key in curr_jobs.keys():
-            current_job = curr_jobs[job_key]
-            if full_sync or self.__jobs_cache.get(job_key) != current_job:  # job not in the cache, or changed
-                updated_jobs.append(current_job)
-                self.__jobs_cache[job_key] = current_job
+            # new or changed jobs
+            for job_key in curr_jobs.keys():
+                current_job = curr_jobs[job_key]
+                if full_sync or self.__jobs_cache.get(job_key) != current_job:  # job not in the cache, or changed
+                    updated_jobs.append(current_job)
+                    self.__jobs_cache[job_key] = current_job
 
-        self.__discovery_metrics.on_jobs_updated(len(updated_jobs))
-        self.dal.publish_jobs(updated_jobs, full_sync)
+            self.__discovery_metrics.on_jobs_updated(len(updated_jobs))
+            self.dal.publish_jobs(updated_jobs, full_sync)
 
     def __update_cluster_status(self):
         self.last_send_time = time.time()

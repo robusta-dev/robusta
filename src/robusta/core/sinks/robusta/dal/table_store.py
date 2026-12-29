@@ -1,9 +1,11 @@
-from typing import Any, Dict, List, Optional
+import logging
+from typing import Any, Dict, List, Optional, Set
 from uuid import uuid4
 
 from postgrest.types import ReturnMethod
 from supabase import Client
 
+STORED_KEYS_PAGE_SIZE = 1000
 INVENTORY_COLUMNS = {
     "Services": ("cluster", "service_key"),
     "OpenshiftGroups": ("cluster", "service_key"),
@@ -33,9 +35,19 @@ class TableStore:
 
     def __prune(self, table: str, cluster: str, keys: List[str]) -> None:
         key_column = INVENTORY_COLUMNS[table][1]
-        stored_rows = self.__cluster_rows(self.client.table(table).select(key_column), table, cluster).execute().data
-        for stored_key in {row[key_column] for row in stored_rows} - set(keys):
+        for stored_key in self.__stored_keys(table, cluster, key_column) - set(keys):
             self.__delete(table, cluster, stored_key)
+
+    def __stored_keys(self, table: str, cluster: str, key_column: str) -> Set[str]:
+        stored_keys: Set[str] = set()
+        page_start = 0
+        while True:
+            query = self.__cluster_rows(self.client.table(table).select(key_column), table, cluster)
+            page = query.order(key_column).range(page_start, page_start + STORED_KEYS_PAGE_SIZE - 1).execute().data
+            stored_keys.update(row[key_column] for row in page)
+            if len(page) < STORED_KEYS_PAGE_SIZE:
+                return stored_keys
+            page_start += STORED_KEYS_PAGE_SIZE
 
     def __delete(self, table: str, cluster: str, key: str) -> None:
         delete = self.client.table(table).delete(returning=ReturnMethod.minimal)
@@ -82,7 +94,10 @@ class TableStore:
 
     def agent_persist_finding_v1(self, _cluster: str, _issue: Dict[str, Any], _evidence: List[Dict[str, Any]]) -> None:
         for evidence in _evidence:
-            self.client.table("Evidence").insert(evidence, returning=ReturnMethod.minimal).execute()
+            try:
+                self.client.table("Evidence").insert(evidence, returning=ReturnMethod.minimal).execute()
+            except Exception:
+                logging.exception(f"Failed to persist evidence of finding {_issue['id']}")
         self.client.table("Issues").insert(_issue, returning=ReturnMethod.minimal).execute()
 
     def agent_insert_resource_events_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
