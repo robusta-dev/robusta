@@ -21,7 +21,7 @@ Compatible with kube-prometheus-stack, Prometheus Operator, and more.
 Robusta integrates with Prometheus by webhook and adds features like:
 
 * [**Smart Grouping**](https://docs.robusta.dev/master/configuration/notification-grouping.html) - reduce notification spam with Slack threads 🧵
-* [**AI Investigation**](https://docs.robusta.dev/master/configuration/holmesgpt/index.html#ai-analysis) -  Kickstart alert investigation with AI (optional)
+* [**AI Investigation**](https://holmesgpt.dev/) -  Kickstart alert investigation with AI (optional)
 * [**Alert Enrichment**](https://docs.robusta.dev/master/how-it-works/index.html#automatically-investigate-a-prometheus-alert) - see pod logs and other data alongside your alerts
 * [**Self-Healing**](https://docs.robusta.dev/master/tutorials/alert-remediation.html#remediate-prometheus-alerts) - define auto-remediation rules for faster fixes
 * [**Advanced Routing**](https://docs.robusta.dev/master/notification-routing/configuring-sinks.html) based on team, namespace, and more
@@ -249,7 +249,7 @@ Robusta integrates with a variety of tools and platforms. Click on any logo to l
 <table>
   <tr>
     <td align="center" width="100">
-      <a href="https://docs.robusta.dev/master/configuration/holmesgpt/index.html">
+      <a href="https://holmesgpt.dev/">
         <img src="https://raw.githubusercontent.com/robusta-dev/holmesgpt/refs/heads/master/images/logo.png" alt="HolmesGPT" width="40">
         <br><strong>HolmesGPT</strong>
       </a>
