@@ -1,12 +1,204 @@
-[tool.poetry]
+[project]
 name = "robusta-api"
 version = "0.0.0"
 description = ""
-authors = ["Arik Alon <arikalon1@users.noreply.github.com>"]
-packages = [
-    { include = "robusta", from = "src" },
+authors = [{ name = "Arik Alon", email = "arikalon1@users.noreply.github.com" }]
+requires-python = ">=3.11, <3.12"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
 ]
-requires-poetry = ">=2.4.0"  # older versions ignore min-release-age in poetry.toml
+dependencies = [
+    "setuptools>=83.0.0,<84",
+    "colorlog>=5.0.1,<6",
+    "python-json-logger>=3.0.0,<4",
+    "pydantic>=2.11.7,<3",
+    "kubernetes>=26.1.0,<27",
+    "pymsteams>=0.1.16,<0.2",
+    # Bump to fix CVE-2026-45409 / GHSA-65pc-fj4g-8rjx (Moderate): idna.encode() bypass of the CVE-2024-3651 fix
+    "idna>=3.15",
+    "slack-sdk>=3.23.0,<4",
+    # Bump to fix CVE-2026-102598 (Medium)
+    "werkzeug>=3.1.9",
+    "jinja2>=3.1.5",
+    # SVG -> PNG rasterizer for charts sent to chat sinks (resvg is Apache-2.0 OR MIT,
+    # bindings are MIT; replaced LGPL-licensed CairoSVG)
+    # Pinned to an exact version for supply-chain safety since the binding package
+    # has a small maintainer base (see PR #2136 review)
+    "resvg-py==0.3.4",
+    "dpath>=2.0.5,<3",
+    "websocket-client==1.3.3",
+    "prometheus-client>=0.12.0,<0.13",
+    "pyyaml>=6.0,<7",
+    "pytz>=2021.3,<2022",
+    "docutils==0.19",
+    "opsgenie-sdk>=2.1.5,<3",
+    "markdown2==2.4.13",
+    "toml>=0.10.2,<0.11",
+    "watchgod>=0.7,<0.8",
+    "webexteamssdk>=1.6.1,<2",
+    "bitmath>=1.3.3.1,<2",
+    "croniter>=1.3.15,<2",
+    "humanize>=3.13.1,<4",
+    # we're freezing a specific version here because the latest version doesn't have prebuilt wheels on pypi
+    # and therefore requires gcc to install which we'd like to avoid
+    # this is similar to the issue at https://github.com/dulwich/dulwich/issues/839
+    # Pin to fix CVE-2026-69247 (High): cryptography Bleichenbacher oracle in PKCS#7 decryption
+    # Pin to fix CVE-2026-39892 (Critical): cryptography buffer overflow with non-contiguous buffers
+    # Pin to fix GHSA-537c-gmf6-5ccf (High): cryptography
+    "cryptography>=50.0.0,<51",
+    # PDF renderer for KRR/Popeye scan reports (BSD-3-Clause; replaced LGPL-licensed fpdf2)
+    "reportlab>=5.0.0,<6",
+    "attrs>=23.1.0,<24",
+    # 0.2.12 drops its pillow<13 cap, needed for the Pillow 13 CVE fixes; requires prometheus-api-client >=0.7
+    "prometrix==0.2.12",
+    "hikaru-model-26>=1.1.1,<2",
+    "apprise==1.6.0",
+    "rocketchat-api>=1.30.0,<2",
+    "pydash==8.0.0",
+    # The following are added to speed up dependency resolution
+    "botocore>=1.42.19,<2",
+    "boto3>=1.42.19,<2",
+    "requests>=2.33.0,<3",
+    # Bump to fix a certifi CVE (GHSA-6q48-6c7w-9gw2); date-versioned, so use >= rather than caret
+    "certifi>=2026.10.18",
+    "regex==2024.5.15",
+    # Pin to fix CVE-2026-102268 (Critical) + CVE-2026-102266/102267/102271-102273 (High): PyJWT
+    "pyjwt>=2.14.0,<3",
+    "urllib3>=2.8.0,<3",
+    "httpx==0.27.2",
+    # realtime (supabase dependency) requires websockets.asyncio, added in websockets 13
+    "websockets>=13",
+    # Pin to fix CVE-2026-71554
+    "h2>=4.4.1,<5",
+    # Pin to fix CVE-2026-30922 (transitive via google-auth)
+    # Bump to fix CVE-2026-59885, CVE-2026-59886 (High)
+    "pyasn1>=0.6.5",  # CVE-2026-119194/119195/119196/119197 (High)
+    # Pin to fix CVE-2026-118669 and CVE-2026-49272 (High) (transitive via requests-oauthlib)
+    "oauthlib>=4.0.1",
+    # Pin to fix CVE-2026-63374 (Critical) + CVE-2026-64847 (Medium) (transitive via httpx)
+    "anyio>=4.14.2,<5",
+    # Pin to fix CVE-2026-22701 and CVE-2026-112940 (transitive via virtualenv/pre-commit)
+    "filelock>=4.2.1",
+    # Pin to fix CVE-2026-102925/102930/102937, CVE-2026-113718/113722/113723/113725 (transitive via pre-commit)
+    "virtualenv>=21.14.9,<22",
+    # Pillow is used directly (MS Teams PNG->JPEG image conversion) and by reportlab.
+    # Pin to fix CVE-2026-54058,
+    # CVE-2026-54059, CVE-2026-54060, CVE-2026-55379, CVE-2026-55380, CVE-2026-59197,
+    # CVE-2026-59199, CVE-2026-59200, CVE-2026-59204, CVE-2026-59205 (High) and the
+    # CVE-2026-112390..112406, 112892..112902, 96637..96778 batch fixed in 13.0.0
+    "pillow>=13.0.0,<14",
+    # Pin to fix CVE-2026-104874 (Medium) (transitive via yarl, a supabase dependency)
+    "multidict>=6.9.1",
+    # click is pulled in transitively (flask, typer). Pin to fix CVE-2026-7246 (High):
+    # command injection via unsanitized filename in click.edit()
+    "click>=8.3.3",
+    # Used directly for the Supabase login retry; was only transitive via opsgenie-sdk
+    "tenacity>=9.1.2,<10",
+]
+
+[project.optional-dependencies]
+# The runner needs this extra: it imports some of these packages unconditionally
+all = [
+    "Flask>=3.1.3,<4",
+    "grafana-api>=1.0.3,<2",
+    "watchdog>=2.1.0,<3",
+    "better-exceptions>=0.3.3,<0.4",
+    "tabulate>=0.8.10,<0.9",
+    # Bump to fix CVE-2026-10142, CVE-2026-10143 (High): kafka-python protocol-parser DoS
+    "kafka-python>=2.3.2,<3",
+    "prometheus-api-client>=0.7.0,<0.8",
+    "supabase==2.28.1",
+    "datadog-api-client>=1.2.0,<2",
+    "sentry-sdk[flask]>=2.13.0,<3",
+    "poetry-core==1.1.0a7",
+]
+
+[dependency-groups]
+# What the runner's environment holds on top of the dependencies above: pip, which installs playbook
+# repositories, wheel, and what playbooks/pyproject.toml needs, since the image installs it without its dependencies
+runner = [
+    "pip",
+    # Patching CVE-2026-24049 (High): wheel path traversal vulnerability
+    "wheel>=0.46.2",
+    "cssselect>=1.1.0,<2",
+    "tinycss>=0.4,<0.5",
+    "rsa>=4.8,<5",
+]
+dev = [
+    { include-group = "runner" },
+    "pre-commit>=2.13.0,<3",
+    # Pin to fix CVE-2025-71176 (pytest < 9.0.3)
+    "pytest>=9.0.3,<10",
+    # Bump to fix CVE-2026-28684 (Medium, published 2026-04-20)
+    "python-dotenv>=1.2.2,<2",
+    "jsonref>=0.2,<0.3",
+    # TODO: Attempt to have different groups (docs, lint, etc) and install them separately
+    # Flake8 5.0.4 is the last version that supports Python 3.7
+    # As it does not work witn sphynx-immaterial, we need to exclude it from the dev dependencies
+    # Please, install it manually if you need to run flake8
+    # flake8 = "5.0.4"
+    # CVE-2026-114134 (High)
+    "black==26.10.1",
+    "mypy==0.991",
+    "isort==5.10.1",
+    "absolufy-imports>=0.3.1,<0.4",
+    "types-pytz>=2022.6.0.1,<2023",
+    "types-requests>=2.28.11.5,<3",
+    "types-cachetools>=5.2.1,<6",
+    "types-PyYAML>=6.0.0,<7",
+    "types-toml>=0.10.2,<0.11",
+    "types-tabulate>=0.8.10,<0.9",
+    "freezegun>=1.4.0,<2",
+    "responses>=0.25.7,<0.26",
+]
+# Installed only for the docs build: uv sync --extra all --group docs
+docs = [
+    "Sphinx==6.2.1",
+    #"furo>=2021.11.12",
+    "sphinx-autobuild>=2021.3.14,<2022",
+    "sphinx-copybutton>=0.4.0,<0.5",
+    "sphinx-design==0.5.0",
+    # Builds the .md pages in docs/. 3.0.x is the last line that supports Sphinx 6; move with Sphinx.
+    "myst-parser==3.0.1",
+    "witchhazel>=2018.8.23,<2019",
+    "sphinx-autodoc-typehints>=1.12.0,<2",
+    "sphinxcontrib-images>=0.9.4,<0.10",
+    "sphinxcontrib-mermaid>=0.7.1,<0.8",
+    "sphinxcontrib-details-directive>=0.1.0,<0.2",
+    "sphinx-immaterial",
+    "sphinx-jinja",
+    "sphinx-reredirects>=0.1.1,<0.2",
+    # Bump to fix CVE-2026-82397 (High)
+    "tornado>=6.5.8,<7",
+]
+
+[tool.uv]
+# Resolve only versions released at least 7 days ago
+exclude-newer = "7 days"
+
+[tool.uv.exclude-newer-package]
+# To take a CVE fix sooner, add a line here for the package, and for every dependency of it that is also too new:
+# "<package>" = "<tomorrow in UTC, YYYY-MM-DD>T00:00:00Z"  # CVE-YYYY-NNNNN
+# then run: uvx uv@0.14.0 lock --upgrade-package <package>
+# make update-deps deletes each line whose date the wait above has passed.
+
+[tool.uv.sources]
+sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
+sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
+
+[tool.hatch.build.targets.sdist]
+include = ["src/robusta"]
+
+[tool.hatch.build.targets.wheel]
+include = ["src/robusta"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src/robusta" = "robusta"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [tool.black]
 line-length = 120
@@ -16,175 +208,6 @@ target-version = ['py37']
 line_length = 120
 multi_line_output = 3
 include_trailing_comma = true
-
-[tool.poetry.dependencies]
-python = ">=3.11, <3.12"
-setuptools = "^83.0.0"
-colorlog = "^5.0.1"
-python-json-logger = "^3.0.0"
-pydantic = "^2.11.7"
-kubernetes = "^26.1.0"
-pymsteams = "^0.1.16"
-# Bump to fix CVE-2026-45409 / GHSA-65pc-fj4g-8rjx (Moderate, GHSA published
-# 2026-05-19, older than 60 days): idna.encode() bypass of the CVE-2024-3651 fix
-idna = ">=3.15"
-supabase = "2.28.1"
-tabulate = { version = "^0.8.10" }
-slack-sdk = { version = "^3.23.0" }
-Flask = { version = "^3.1.3", optional = true }
-# Bump to fix CVE-2026-102598 (Medium)
-werkzeug = ">=3.1.9"
-jinja2 = ">=3.1.5"
-grafana-api = { version = "^1.0.3", optional = true }
-watchdog =  { version = "^2.1.0", optional = true }
-better-exceptions = { version =  "^0.3.3", optional = true }
-# SVG -> PNG rasterizer for charts sent to chat sinks (resvg is Apache-2.0 OR MIT,
-# bindings are MIT; replaced LGPL-licensed CairoSVG)
-# Pinned to an exact version for supply-chain safety since the binding package
-# has a small maintainer base (see PR #2136 review)
-resvg-py = "0.3.4"
-# Bump to fix CVE-2026-10142, CVE-2026-10143 (High): kafka-python protocol-parser DoS
-kafka-python = { version = "^2.3.2", optional = true }
-datadog-api-client = { version = "^1.2.0", optional = true }
-dpath = "^2.0.5"
-websocket-client = "1.3.3"
-prometheus-client = "^0.12.0"
-pyyaml = "^6.0"
-pytz = "^2021.3"
-poetry-core = "1.1.0a7"
-docutils="0.19"
-sentry-sdk = {extras = ["flask"], version = "^2.13.0"}
-opsgenie-sdk = "^2.1.5"
-markdown2 = "2.4.13"
-toml = "^0.10.2"
-watchgod = "^0.7"
-webexteamssdk = "^1.6.1"
-bitmath = "^1.3.3.1"
-croniter = "^1.3.15"
-humanize = "^3.13.1"
-# we're freezing a specific version here because the latest version doesn't have prebuilt wheels on pypi
-# and therefore requires gcc to install which we'd like to avoid
-# this is similar to the issue at https://github.com/dulwich/dulwich/issues/839
-# Pin to fix CVE-2026-69247 (High): cryptography Bleichenbacher oracle in PKCS#7 decryption
-# Pin to fix CVE-2026-39892 (Critical): cryptography buffer overflow with non-contiguous buffers
-# Pin to fix GHSA-537c-gmf6-5ccf (High): cryptography
-cryptography = "^50.0.0"
-# PDF renderer for KRR/Popeye scan reports (BSD-3-Clause; replaced LGPL-licensed fpdf2)
-reportlab = "^5.0.0"
-attrs = "^23.1.0"
-# 0.2.12 drops its pillow<13 cap, needed for the Pillow 13 CVE fixes; requires prometheus-api-client >=0.7
-prometrix = "0.2.12"
-hikaru-model-26 = "^1.1.1"
-apprise = "1.6.0"
-rocketchat-api = "^1.30.0"
-pydash = "8.0.0"
-# The following are added to speed up poetry dependency resolution
-botocore = "^1.42.19"
-boto3 = "^1.42.19"
-prometheus-api-client = "^0.7.0"
-requests = "^2.33.0"
-# Bump to fix certifi CVE flagged by customer scan (GHSA-6q48-6c7w-9gw2); date-versioned, so use >= rather than caret
-certifi = ">=2026.10.18"
-regex = "2024.5.15"
-# Pin to fix CVE-2026-102268 (Critical) + CVE-2026-102266/102267/102271-102273 (High): PyJWT
-pyjwt = "^2.14.0"
-urllib3 = "^2.8.0"
-httpx = "0.27.2"
-# realtime (supabase dependency) requires websockets.asyncio, added in websockets 13
-websockets = ">=13"
-# Pin to fix cve https://github.com/robusta-dev/robusta/security/dependabot/85 and CVE-2026-71554
-h2 = "^4.4.1"
-# Pin to fix CVE-2026-30922 (transitive via google-auth)
-# Bump to fix CVE-2026-59885, CVE-2026-59886 (High)
-pyasn1 = ">=0.6.5"  # CVE-2026-119194/119195/119196/119197 (High)
-# Pin to fix CVE-2026-118669 and CVE-2026-49272 (High) (transitive via requests-oauthlib)
-oauthlib = ">=4.0.1"
-# Pin to fix CVE-2026-63374 (Critical) + CVE-2026-64847 (Medium) (transitive via httpx)
-anyio = "^4.14.2"
-# Pin to fix CVE-2026-22701 and CVE-2026-112940 (transitive via virtualenv/pre-commit)
-filelock = ">=4.2.1"
-# Pin to fix CVE-2026-102925/102930/102937, CVE-2026-113718/113722/113723/113725 (transitive via pre-commit)
-virtualenv = "^21.14.9"
-# Pillow is used directly (MS Teams PNG->JPEG image conversion) and by reportlab.
-# Pin to fix CVE-2026-54058,
-# CVE-2026-54059, CVE-2026-54060, CVE-2026-55379, CVE-2026-55380, CVE-2026-59197,
-# CVE-2026-59199, CVE-2026-59200, CVE-2026-59204, CVE-2026-59205 (High) and the
-# CVE-2026-112390..112406, 112892..112902, 96637..96778 batch fixed in 13.0.0
-pillow = "^13.0.0"
-# Pin to fix CVE-2026-104874 (Medium) (transitive via yarl, a supabase dependency)
-multidict = ">=6.9.1"
-# click is pulled in transitively (flask, typer). Pin to fix CVE-2026-7246 (High):
-# command injection via unsanitized filename in click.edit()
-click = ">=8.3.3"
-# Used directly for the Supabase login retry (ROB-1228); was only transitive via opsgenie-sdk
-tenacity = "^9.1.2"
-
-[tool.poetry.dev-dependencies]
-pre-commit = "^2.13.0"
-# Pin to fix CVE-2025-71176 (pytest < 9.0.3)
-pytest = "^9.0.3"
-# Bump to fix CVE-2026-28684 (Medium, published 2026-04-20)
-python-dotenv = "^1.2.2"
-jsonref = "^0.2"
-cssselect = "^1.1.0"
-tinycss = "^0.4"
-rsa = "^4.8"
-# TODO: Attempt to have different groups (docs, lint, etc) and install them separately
-# Flake8 5.0.4 is the last version that supports Python 3.7
-# As it does not work witn sphynx-immaterial, we need to exclude it from the dev dependencies
-# Please, install it manually if you need to run flake8
-# flake8 = "5.0.4"
-# CVE-2026-114134 (High)
-black = "26.10.1"
-mypy = "0.991"
-isort = "5.10.1"
-absolufy-imports = "^0.3.1"
-types-pytz = "^2022.6.0.1"
-types-requests = "^2.28.11.5"
-types-cachetools = "^5.2.1"
-types-PyYAML = "^6.0.0"
-types-toml = "^0.10.2"
-types-tabulate = "^0.8.10"
-
-[tool.poetry.extras]
-all = ["Flask", "grafana-api", "watchdog", "better-exceptions", "tabulate", "kafka-python", "prometheus-api-client", "supabase", "datadog-api-client", "sentry-sdk", "poetry-core"]
-
-[tool.poetry.group.dev.dependencies]
-freezegun = "^1.4.0"
-responses = "^0.25.7"
-
-# Installed only for the docs build: poetry install --extras=all --with docs
-[tool.poetry.group.docs]
-optional = true
-
-[tool.poetry.group.docs.dependencies]
-Sphinx = "6.2.1"
-#furo = "^2021.11.12"
-sphinx-autobuild = "^2021.3.14"
-sphinx-copybutton = "^0.4.0"
-sphinx-design = "0.5.0"
-# Builds the .md pages in docs/. 3.0.x is the last line that supports Sphinx 6; move with Sphinx.
-myst-parser = "3.0.1"
-witchhazel = "^2018.8.23"
-sphinx-autodoc-typehints = "^1.12.0"
-sphinxcontrib-images = "^0.9.4"
-sphinxcontrib-mermaid = "^0.7.1"
-sphinxcontrib-details-directive = "^0.1.0"
-sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
-sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
-sphinx-reredirects = "^0.1.1"
-# Bump to fix CVE-2026-82397 (High)
-tornado = "^6.5.8"
-
-[build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
-
-# https://github.com/mtkennerly/poetry-dynamic-versioning
-# we can use this in github actions by running `poetry run poetry-dynamic-versioning`
-#[tool.poetry-dynamic-versioning]
-#vcs = "git"
-#pattern = "^(?P<base>\\d+\\.\\d+\\.\\d+)"
 
 [tool.pytest.ini_options]
 filterwarnings = [

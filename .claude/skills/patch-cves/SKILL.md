@@ -29,8 +29,8 @@ pip-audit
 safety check
 
 # Validate pyproject.toml metadata and lockfile consistency (does not perform vulnerability scanning)
-poetry check
-# For CVE scanning of Python dependencies, use pip-audit, safety, or poetry-audit-plugin
+uv lock --check
+# For CVE scanning of Python dependencies, use pip-audit or safety
 ```
 
 **What to extract:**
@@ -60,15 +60,15 @@ CVE-YYYY-YYYYY (High): Package Y - affects >=2.0.0,<2.1.0
 
 ### 3. Python Dependency Patches
 
-Poetry skips versions released less than 7 days ago; `poetry.toml` says how to take a fix sooner.
+uv skips versions released less than 7 days ago. To take a CVE fix sooner, follow the comment under `[tool.uv.exclude-newer-package]` in `pyproject.toml`.
 
 Two main strategies:
 
 **Strategy A: Direct Upgrade (Preferred)**
-- Check `poetry.lock` for affected packages
+- Check `uv.lock` for affected packages
 - Update `pyproject.toml` with patched version
-- Run `poetry update package-name`
-- Verify in `poetry.lock` that lock file has updated to fixed version
+- Run `uvx uv@0.14.0 lock --upgrade-package package-name`
+- Verify in `uv.lock` that lock file has updated to fixed version
 
 **Strategy B: Transitive Dependency Fix**
 - Identify the parent package bringing in vulnerable version
@@ -120,7 +120,7 @@ pytest tests/ -v
 docker scout cves robusta:test --no-cache
 
 # Validate pyproject.toml metadata and lockfile consistency
-poetry check --lock
+uv lock --check
 ```
 
 ### 6. Documentation
@@ -138,7 +138,7 @@ RUN apt-get install -y package-name
 ### Python Package CVEs
 - Check if vulnerability is in the installed wheel vs source
 - For indirect dependencies, finding the transitive source is critical
-- Use `poetry why package-name` to understand dependency relationships
+- Use `uv tree --invert --package package-name` to understand dependency relationships
 - Go version matters for Go-based Python bindings (e.g., Cryptography)
 
 ### System Library CVEs
@@ -174,7 +174,7 @@ RUN apt-get install -y package-name
 
 ### Issue: Transitive dependency is vulnerable
 **Solution:**
-1. Find which package brings it in: `poetry why vulnerable-package`
+1. Find which package brings it in: `uv tree --invert --package vulnerable-package`
 2. Update the parent package instead
 3. Re-lock dependencies and verify fix
 

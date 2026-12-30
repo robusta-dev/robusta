@@ -9,6 +9,7 @@ src/dist/
 *.egg-info/
 *.pyc
 venv/
+.venv/
 docs/_build
 .DS_Store
 staging.environment.env

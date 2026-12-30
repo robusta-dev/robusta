@@ -5,7 +5,6 @@ ENV PATH="/root/.local/bin/:$PATH"
 RUN apt-get update \
     && dpkg --add-architecture arm64 \
     && apt-get install -y --no-install-recommends curl gcc patch \
-    && pip3 install --no-cache-dir --upgrade pip \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir /app
@@ -13,38 +12,29 @@ WORKDIR /app
 
 ENV ENV_TYPE=DEV
 
-# Create and activate virtual environment
-RUN python -m venv /app/venv --upgrade-deps && \
-    . /app/venv/bin/activate
+# Create the virtual environment without pip; the ENV lines below put it on PATH. uv sync installs pip into it, at the version in uv.lock.
+RUN python -m venv --without-pip /app/venv
 
 ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# Install Poetry in its own environment, at the version CI uses
-COPY .github/poetry-requirements.txt /tmp/poetry-requirements.txt
-RUN /usr/local/bin/python3 -m venv /opt/poetry \
-    && /opt/poetry/bin/pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/poetry-requirements.txt \
-    && ln -s /opt/poetry/bin/poetry /usr/local/bin/poetry
-RUN poetry config virtualenvs.create false
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/app/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
 
-# Install gcc to compile ruamel.yaml.clib, wheel is missing.
-RUN pip3 install --no-cache-dir ruamel.yaml.clib==0.2.8
-
-# Install project dependencies
-# poetry.toml: its wait also covers what is needed to build packages that have no wheel.
-COPY pyproject.toml poetry.toml poetry.lock /app/
-RUN poetry install --no-root --without dev --extras "all"
+# Install project dependencies from uv.lock. --frozen, since a release stamps the version in pyproject.toml
+# after the lock file was written.
+COPY pyproject.toml uv.lock /app/
+RUN uv sync --frozen --no-install-project --no-dev --group runner --extra all
 
 # Copy project source code
 COPY src/ /app/src
-RUN poetry install --without dev --extras "all"
+RUN uv sync --frozen --no-dev --group runner --extra all
 
-# Install playbooks
+# Install playbooks. Its dependencies are installed above, and it is built with the poetry-core installed above.
 COPY playbooks/ /etc/robusta/playbooks/defaults
-RUN pip install --no-cache-dir /etc/robusta/playbooks/defaults
-
-# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
-RUN pip install --no-cache-dir "wheel>=0.46.2"
+RUN uv pip install --no-deps --no-build-isolation /etc/robusta/playbooks/defaults
 
 # Fixes k8s library bug - see https://github.com/kubernetes-client/python/issues/1867#issuecomment-1353813412
 RUN find /app/venv/lib/python*/site-packages/kubernetes/client/rest.py -type f -exec sed -i 's:^\(.*logger.*\)$:#\1:' {} \;
@@ -93,7 +83,6 @@ WORKDIR /app
 # CVE-2026-24882 (High).
 RUN apt-get update \
     && dpkg --add-architecture arm64 \
-    && pip3 install --no-cache-dir --upgrade pip \
     && apt-get install -y --no-install-recommends git openssh-client curl fonts-dejavu-core apt-transport-https \
     && apt-get install -y --no-install-recommends libexpat1 libc6 libc-bin libcap2 libpcre2-8-0 zlib1g libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
@@ -132,17 +121,21 @@ RUN git config --global core.symlinks false
 RUN rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-65.5.0-py3-none-any.whl
 RUN rm -rf /usr/local/lib/python3.11/site-packages/setuptools-65.5.1.dist-info
 
-# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
-# Patching CVE-2026-23949 (High): jaraco.context path traversal vulnerability (vendored in setuptools)
-RUN pip3 install --no-cache-dir "wheel>=0.46.2" "setuptools>=80.10.1" \
-    && rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
-
 COPY --from=builder /app/venv /venv
 COPY --from=builder /etc/robusta/playbooks/defaults /etc/robusta/playbooks/defaults
 # Copy virtual environment and application files from the build stage
 COPY --from=builder /app /app
 # remove duplicated /app/venv - already copied to /venv
 RUN rm -rf /app/venv
+
+# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
+# Patching CVE-2026-23949 (High): jaraco.context path traversal vulnerability (vendored in setuptools)
+# The system Python gets the versions uv.lock holds, read from the venv, so the wait on new versions covers them.
+# packaging is there as wheel's dependency, which --no-deps would otherwise leave out.
+RUN /usr/local/bin/pip3 install --no-cache-dir --no-deps \
+        $(/venv/bin/python3 -m pip freeze --all | grep -E '^(packaging|pip|setuptools|wheel)==') \
+    && rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
+
 # Remove vendored wheel 0.45.1 from setuptools in venv (CVE-2026-24049)
 # and virtualenv's embedded wheel 0.45.1 seed, which it only uses for Python 3.8 environments
 RUN rm -rf /venv/lib/python3.11/site-packages/setuptools/_vendor/wheel* \

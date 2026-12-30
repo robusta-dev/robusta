@@ -1,0 +1,2 @@
+# Installed over uv.lock for the docs build. To recompile docs-requirements.txt, run make update-deps.
+setuptools<82

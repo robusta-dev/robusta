@@ -1,9 +1,7 @@
 # Only the paths the Dockerfile copies.
 *
 !pyproject.toml
-!poetry.toml
-!poetry.lock
-!.github/poetry-requirements.txt
+!uv.lock
 !src/
 !playbooks/
 !scripts/client_configuration_get_default_patch.diff
