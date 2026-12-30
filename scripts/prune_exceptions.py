@@ -1,12 +1,13 @@
 """Delete each exception line of pyproject.toml's exclude-newer-package table whose date the wait has passed:
 uv would otherwise hold that package back at the line's date.
 
-With --check, change nothing: fail unless the wait is at least 7 days and every exception is a line this script
-deletes, dated no later than tomorrow."""
+With --check, change nothing: fail unless the wait is at least 7 days, no table but [tool.uv] sets a wait, and every
+exception is a line this script deletes, dated no later than tomorrow."""
 
 import re
 import sys
 import tomllib
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -21,12 +22,25 @@ def without_exceptions(text: str, until: datetime) -> str:
     return "".join(line for line in lines if not ((found := EXCEPTION.fullmatch(line.rstrip())) and found[1] <= last))
 
 
+def waits(value: object, at: str = "") -> Iterator[str]:
+    """The dotted path of each wait setting in `value`."""
+    items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    for key, child in items:
+        below = f"{at}.{key}" if at else str(key)
+        if key in ("exclude-newer", "exclude-newer-package"):
+            yield below
+        yield from waits(child, below)
+
+
 path = Path("pyproject.toml")
 text = path.read_text()
 days, unit = tomllib.loads(text)["tool"]["uv"]["exclude-newer"].split()
 now = datetime.now(UTC)
 if sys.argv[1:] == ["--check"]:
     assert int(days) >= 7 and unit in ("day", "days"), "exclude-newer must be at least 7 days"
+    top = ("tool.uv.exclude-newer", "tool.uv.exclude-newer-package")
+    extra = [at for at in waits(tomllib.loads(text)) if at not in top]
+    assert not extra, f"Set the wait only directly under [tool.uv], not also at: {extra}"
     left = tomllib.loads(without_exceptions(text, now + timedelta(1)))["tool"]["uv"].get("exclude-newer-package")
     assert not left, f'Write each as "<package>" = "YYYY-MM-DDT00:00:00Z", dated no later than tomorrow: {left}'
 else:
