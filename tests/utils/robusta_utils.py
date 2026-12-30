@@ -76,10 +76,6 @@ class RobustaController:
             "sinksConfig": [
                 {"slack_sink": {"name": "main_slack_sink", "api_key": slack_api_key, "slack_channel": slack_channel}}
             ],
-            "enablePrometheusStack": False,
-            "enablePlatformPlaybooks": False,
-            "enabledManagedConfiguration": False,
-            "runner": {"sendAdditionalTelemetry": False},
         }
         with open(output_path, "w") as values_file:
             yaml.safe_dump(values, values_file, sort_keys=False)

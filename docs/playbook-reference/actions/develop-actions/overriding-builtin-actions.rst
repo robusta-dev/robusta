@@ -20,9 +20,4 @@ For example, if you want to override the ``resource_babysitter`` action:
 
 1. Create a playbooks package for your action.
 2. Create a new ``resource_babysitter`` action inside it.
-3. Copy the playbooks package into the runner pod. This needs ``playbooksPersistentVolume: true``, see :ref:`Loading Custom Actions into Robusta`:
-
-.. code-block:: bash
-
-    RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
-    kubectl cp ./my-custom-playbooks-package $RUNNER_POD:/etc/robusta/playbooks/storage/my-custom-playbooks-package -c runner
+3. Copy the playbooks package into the runner pod, as described in :ref:`Loading Custom Actions into Robusta`.

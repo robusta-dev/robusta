@@ -35,14 +35,15 @@ Apply the change:
 
      helm upgrade robusta robusta/robusta --values=generated_values.yaml
 
-Copy your repository into the runner pod. The destination ends with your directory's name:
+Wait for the new runner pod, then copy your repository into it. The destination ends with your directory's name:
 
 .. code-block:: bash
 
-     RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+     kubectl rollout status deployment/robusta-runner
+     RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
      kubectl cp ./my-playbooks-project-root $RUNNER_POD:/etc/robusta/playbooks/storage/my-playbooks-project-root -c runner
 
-Add ``-n <namespace>`` to both commands if Robusta isn't in your current namespace.
+Add ``-n <namespace>`` to these ``kubectl`` commands if Robusta isn't in your current namespace.
 
 This copies your repository to a mounted persistent volume in the robusta-runner deployment at ``/etc/robusta/playbooks/storage``.
 

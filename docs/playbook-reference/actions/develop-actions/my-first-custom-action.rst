@@ -168,24 +168,7 @@ Before we proceed, we need to enable local playbook repositories in Robusta.
 
 Follow this quick guide to learn how to package your python file for Robusta: :ref:`Creating Playbook Repositories`
 
-Enable persistent playbooks storage in your Helm values (``generated_values.yaml``):
-
-.. code-block:: yaml
-
-    playbooksPersistentVolume: true
-
-Apply the change:
-
-.. code-block:: bash
-
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
-
-Now copy the new action into the runner pod. Replace ``robusta-pending-pod-playbook`` with the name of your playbook repository folder:
-
-.. code-block:: bash
-
-    RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
-    kubectl cp ./robusta-pending-pod-playbook $RUNNER_POD:/etc/robusta/playbooks/storage/robusta-pending-pod-playbook -c runner
+Follow :ref:`Loading Custom Actions into Robusta` to enable persistent playbooks storage and copy your repository into the runner pod. Use your repository's folder name, here ``robusta-pending-pod-playbook``, in place of ``my-playbooks-project-root``.
 
 Use this useful debugging commands to make sure your action ( ``report_scheduling_failure``) is loaded:
 
@@ -232,13 +215,11 @@ After a minute or two Robusta will be ready. Let's run this command to see that 
     $ kubectl logs deployment/robusta-runner -c runner # see no errors
     ...
     ...
-    $ kubectl get secret robusta-playbooks-config-secret -o jsonpath='{.data.active_playbooks\.yaml}' | base64 -d # see all the playbooks
-    ...
-    - actions:
-      - report_scheduling_failure: {}
-      triggers:
-      - on_event_create: {}
-    ...
+    $ kubectl get secret robusta-playbooks-config-secret -o jsonpath='{.data.active_playbooks\.yaml}' | base64 -d | grep -B1 -A2 report_scheduling_failure # see your playbook
+      - actions:
+        - report_scheduling_failure: {}
+        triggers:
+        - on_event_create: {}
 
 Great!
 
