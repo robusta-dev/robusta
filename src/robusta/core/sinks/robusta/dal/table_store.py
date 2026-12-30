@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from postgrest.types import ReturnMethod
 from supabase import Client
@@ -15,10 +15,14 @@ INVENTORY_COLUMNS = {
 class TableStore:
     """Table calls for platforms without the store functions."""
 
-    def __init__(self, client: Client, account_id: str, user_id: str):
-        self.client = client
+    def __init__(self, get_client: Callable[[], Client], account_id: str, user_id: str):
+        self.get_client = get_client
         self.account_id = account_id
         self.user_id = user_id
+
+    @property
+    def client(self) -> Client:
+        return self.get_client()
 
     def __cluster_rows(self, query, table: str, _cluster: str):
         return query.eq("account_id", self.account_id).eq(INVENTORY_COLUMNS[table][0], _cluster)

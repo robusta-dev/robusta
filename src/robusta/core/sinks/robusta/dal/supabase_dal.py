@@ -350,7 +350,7 @@ class SupabaseDal(AccountResourceFetcher):
                 if error.code != STORE_FUNCTION_NOT_FOUND:
                     raise
                 logging.info("Store functions are not available, using tables")
-                self.__table_store = TableStore(self.client, self.account_id, self.user_id)
+                self.__table_store = TableStore(lambda: self.client, self.account_id, self.user_id)
         return getattr(self.__table_store, function)(**params)
 
     def __rpc(self, function: str, **params) -> Any:
