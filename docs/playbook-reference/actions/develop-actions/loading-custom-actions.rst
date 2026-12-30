@@ -35,7 +35,7 @@ Apply the change:
 
      helm upgrade robusta robusta/robusta --values=generated_values.yaml
 
-Wait for the new runner pod, then copy your repository into its storage directory. Run the same commands again after you change your code:
+Wait for the new runner pod, then copy your repository into its storage directory, a persistent volume mounted at ``/etc/robusta/playbooks/storage``. Run the same commands again after you change your code:
 
 .. code-block:: bash
 
@@ -45,6 +45,10 @@ Wait for the new runner pod, then copy your repository into its storage director
 
 Add ``-n <namespace>`` to these ``kubectl`` commands if Robusta isn't in your current namespace.
 
-This copies your repository to a mounted persistent volume in the robusta-runner deployment at ``/etc/robusta/playbooks/storage``.
+A new copy does not remove files you deleted or renamed locally. In that case, remove the old copy before you copy again:
+
+.. code-block:: bash
+
+     kubectl exec $RUNNER_POD -c runner -- rm -rf /etc/robusta/playbooks/storage/my-playbooks-project-root
 
 The runner notices the new files and reloads on its own. The actions inside the repository are then ready for use.
