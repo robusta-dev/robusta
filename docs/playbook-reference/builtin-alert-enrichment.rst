@@ -33,10 +33,21 @@ Testing Alert Enrichment
 
 2. Trigger a Prometheus alert immediately:
 
+Forward a local port to your AlertManager:
+
+.. code-block:: bash
+   :name: cb-port-forward-alertmanager
+
+   kubectl port-forward -n <alertmanager-namespace> svc/<alertmanager-service> 9093:9093
+
+In a second terminal, send it an alert about the pod you deployed (find its name with ``kubectl get pods``):
+
 .. code-block:: bash
    :name: cb-trigger-prometheus-alert
 
-   robusta playbooks trigger prometheus_alert alert_name=KubePodCrashLooping namespace=default pod_name=example-pod
+   curl -X POST http://localhost:9093/api/v2/alerts \
+     -H "Content-Type: application/json" \
+     -d '[{"labels": {"alertname": "KubePodCrashLooping", "severity": "critical", "namespace": "default", "pod": "<pod-name>"}}]'
 
 .. admonition:: Example Enriched Alert
 

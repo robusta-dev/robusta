@@ -39,7 +39,7 @@ to run each kind of test separately.
 # Slack Setup:
 If you'd like to run the Slack tests, you will need two Slack tokens:
 
-1. A regular Slack token generated with `robusta gen-config` that Robusta will send messages to Slack with.
+1. A regular Slack token that Robusta will send messages to Slack with. Set it as `PYTEST_IN_CLUSTER_SLACK_TOKEN`. To get one, [create a custom Slack app](https://docs.robusta.dev/master/configuration/sinks/slack.html#creating-custom-slack-apps) and copy its bot token.
 2. A high-permission Slack token that you create and only you have access to. The tests use this to read and verify the messages that Robusta sends to Slack. 
 
 The two tokens must be for the same Slack workspace.

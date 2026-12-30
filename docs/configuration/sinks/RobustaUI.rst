@@ -12,14 +12,7 @@ Configuring the Robusta UI Sink
 .. tip::
     This guide is for users who have already installed Robusta on their cluster. If you haven't installed Robusta yet, we recommend starting by :robusta-url:`creating a free Robusta UI account ↗ <https://platform.robusta.dev/signup?utm_source=docs&utm_content=robusta-ui-sink-page>` instead.
 
-Use the ``robusta`` CLI to generate a token:
-
-.. code-block::
-   :name: cb-robusta-ui-sink-generate-token
-
-    robusta integrations ui
-
-Add a new sink to your Helm values (``generated_values.yaml``), under ``sinksConfig``, with the token you generated:
+The install wizard in the :robusta-url:`Robusta UI ↗ <https://platform.robusta.dev/>` generates Helm values that contain the sink and its token. Copy the ``robusta_sink`` entry from them into your Helm values (``generated_values.yaml``), under ``sinksConfig``:
 
 .. code-block:: bash
   :name: cb-robusta-ui-sink-config-basic

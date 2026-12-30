@@ -66,11 +66,19 @@ Apply this file as a secret to your cluster using the following command:
 Verify it Works
 ------------------------------
 
-Run this command to send a dummy alert to the GMP AlertManager in your cluster:
+Forward a local port to the GMP AlertManager in your cluster:
 
-.. code-block:: yaml
+.. code-block:: bash
 
-   robusta demo-alert --alertmanager-url='http://alertmanager.gmp-system.svc.cluster.local:9093
+   kubectl port-forward -n gmp-system svc/alertmanager 9093:9093
+
+In a second terminal, send it a test alert:
+
+.. code-block:: bash
+
+   curl -X POST http://localhost:9093/api/v2/alerts \
+     -H "Content-Type: application/json" \
+     -d '[{"labels": {"alertname": "TestAlert", "severity": "critical"}, "annotations": {"summary": "Test alert"}}]'
 
 You know it works if you receive an alert from Robusta.
 

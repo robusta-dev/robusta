@@ -4,7 +4,10 @@ import re
 import shlex
 import subprocess
 import time
+import uuid
 from typing import Optional
+
+import yaml
 
 
 class RobustaController:
@@ -66,27 +69,20 @@ class RobustaController:
             ],
         )
 
-    def gen_config(self, slack_channel: str, slack_api_key: str, output_path: str):
-        logs = self._run_robusta_cli_cmd(
-            [
-                "gen-config",
-                "--cluster-name",
-                "test-cluster",
-                "--no-is-small-cluster",
-                "--slack-api-key",
-                slack_api_key,
-                "--slack-channel",
-                slack_channel,
-                "--output-path",
-                output_path,
-                "--robusta-api-key=",
-                "--no-enable-prometheus-stack",
-                "--no-enable-crash-report",
-                "--msteams-webhook=",
+    def write_values(self, slack_channel: str, slack_api_key: str, output_path: str):
+        values = {
+            "clusterName": "test-cluster",
+            "globalConfig": {"signing_key": str(uuid.uuid4()), "account_id": str(uuid.uuid4())},
+            "sinksConfig": [
+                {"slack_sink": {"name": "main_slack_sink", "api_key": slack_api_key, "slack_channel": slack_channel}}
             ],
-            timeout=30
-        )
-        assert "Saved configuration" in logs, logs
+            "enablePrometheusStack": False,
+            "enablePlatformPlaybooks": False,
+            "enabledManagedConfiguration": False,
+            "runner": {"sendAdditionalTelemetry": False},
+        }
+        with open(output_path, "w") as values_file:
+            yaml.safe_dump(values, values_file, sort_keys=False)
 
     @staticmethod
     def _run_cmd(cmd, timeout=None) -> str:
@@ -109,8 +105,5 @@ class RobustaController:
 
         if result.returncode:
             logging.error(f"running command '{cmd_for_printing}' failed with returncode={result.returncode}, stdout={result.stdout.decode()}, stderr={result.stderr.decode()}")
-            raise Exception(f"Error running robusta cli command: {result.args}")
+            raise Exception(f"Error running command: {result.args}")
         return result.stdout.decode()
-
-    def _run_robusta_cli_cmd(self, cmd, timeout=None) -> str:
-        return self._run_cmd(["robusta"] + cmd, timeout)

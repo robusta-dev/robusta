@@ -49,9 +49,19 @@ To test, deploy a resource-intensive pod to intentionally trigger the defined al
 
 We can wait for the alert to fire, or we can speed things up and simulate the alert, as if it fired immediately:
 
+Forward a local port to your AlertManager:
+
 .. code-block:: bash
 
-    robusta demo-alert --alert=KubeContainerCPURequestAlert --labels=label1=test,label2=alert
+    kubectl port-forward -n <alertmanager-namespace> svc/<alertmanager-service> 9093:9093
+
+In a second terminal, send it the alert, about one of your pods:
+
+.. code-block:: bash
+
+    curl -X POST http://localhost:9093/api/v2/alerts \
+      -H "Content-Type: application/json" \
+      -d '[{"labels": {"alertname": "KubeContainerCPURequestAlert", "severity": "critical", "namespace": "<pod-namespace>", "pod": "<pod-name>", "label1": "test", "label2": "alert"}}]'
 
 Once the alert fires, a notification will arrive with external links included.
 

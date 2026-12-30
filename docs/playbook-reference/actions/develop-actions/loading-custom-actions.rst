@@ -16,7 +16,7 @@ Loading Custom Actions into Robusta
 You can load your playbook in one of two ways:
 
 1. From a git repository, :ref:`as described in the configuration guide <Loading External Actions>`
-2. From a local directory, using ``robusta playbooks push``
+2. From a local directory, using ``kubectl cp``
 
 We'll describe the second option which is convenient for development.
 
@@ -35,12 +35,15 @@ Apply the change:
 
      helm upgrade robusta robusta/robusta --values=generated_values.yaml
 
-Use the Robusta CLI to load your repository:
+Copy your repository into the runner pod. The destination ends with your directory's name:
 
 .. code-block:: bash
 
-     robusta playbooks push ./my-playbooks-project-root
+     RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+     kubectl cp ./my-playbooks-project-root $RUNNER_POD:/etc/robusta/playbooks/storage/my-playbooks-project-root -c runner
+
+Add ``-n <namespace>`` to both commands if Robusta isn't in your current namespace.
 
 This copies your repository to a mounted persistent volume in the robusta-runner deployment at ``/etc/robusta/playbooks/storage``.
 
-The actions inside the repository are now loaded and ready for use.
+The runner notices the new files and reloads on its own. The actions inside the repository are then ready for use.

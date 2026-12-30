@@ -226,7 +226,6 @@ Therefore, ``logs_enricher`` can only be connected to triggers which output a po
 * ``on_pod_create``
 * ``on_pod_update``
 * ``on_prometheus_alert`` - for alerts with a ``pod`` label
-* :ref:`manual trigger <Manual Triggers>` - by passing the pod's name as a cli argument
 
 Trigger Hierarchies
 ********************************

@@ -4,7 +4,7 @@ Webhooks
 External webhooks
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-From outside the cluster you can trigger manual playbook actions if you've enabled the Robusta-relay. For security reasons,
+From outside the cluster you can trigger playbook actions if you've enabled the Robusta-relay. For security reasons,
 this requires the runner's signing key.
 
 See the :ref:`Elasticsearch` integration for an example.
