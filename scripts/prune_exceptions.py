@@ -1,8 +1,9 @@
 """Delete each exception line of pyproject.toml's exclude-newer-package table whose date the wait has passed:
 uv would otherwise hold that package back at the line's date.
 
-With --check, change nothing: fail unless the wait is at least 7 days, no table but [tool.uv] sets a wait, and every
-exception is a line this script deletes, dated no later than tomorrow."""
+With --check, change nothing: fail unless the wait is at least 7 days, there is no uv.toml (uv would read it in place
+of [tool.uv]), no other table sets a wait, and every exception is a line this script deletes, dated no later than
+tomorrow."""
 
 import re
 import sys
@@ -34,12 +35,14 @@ def waits(value: object, at: str = "") -> Iterator[str]:
 
 path = Path("pyproject.toml")
 text = path.read_text()
-days, unit = tomllib.loads(text)["tool"]["uv"]["exclude-newer"].split()
+config = tomllib.loads(text)
+days, unit = config["tool"]["uv"]["exclude-newer"].split()
 now = datetime.now(UTC)
 if sys.argv[1:] == ["--check"]:
     assert int(days) >= 7 and unit in ("day", "days"), "exclude-newer must be at least 7 days"
+    assert not Path("uv.toml").exists(), "Delete uv.toml and set uv options under [tool.uv] in pyproject.toml"
     top = ("tool.uv.exclude-newer", "tool.uv.exclude-newer-package")
-    extra = [at for at in waits(tomllib.loads(text)) if at not in top]
+    extra = [at for at in waits(config) if at not in top]
     assert not extra, f"Set the wait only directly under [tool.uv], not also at: {extra}"
     left = tomllib.loads(without_exceptions(text, now + timedelta(1)))["tool"]["uv"].get("exclude-newer-package")
     assert not left, f'Write each as "<package>" = "YYYY-MM-DDT00:00:00Z", dated no later than tomorrow: {left}'
