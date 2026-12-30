@@ -45,10 +45,4 @@ Wait for the new runner pod, then copy your repository into its storage director
 
 Add ``-n <namespace>`` to these ``kubectl`` commands if Robusta isn't in your current namespace.
 
-A new copy does not remove files you deleted or renamed locally. In that case, remove the old copy before you copy again:
-
-.. code-block:: bash
-
-     kubectl exec $RUNNER_POD -c runner -- rm -rf /etc/robusta/playbooks/storage/my-playbooks-project-root
-
 The runner notices the new files and reloads on its own. The actions inside the repository are then ready for use.
