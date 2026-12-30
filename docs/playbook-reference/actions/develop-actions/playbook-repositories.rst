@@ -32,9 +32,6 @@ An example ``pyproject.toml`` would be:
     # if your playbook requires additional dependencies, add them here
     #some-dependency = "^1.2.3"
 
-    [tool.poetry.dev-dependencies]
-    robusta-api = "^0.14"
-
     [build-system]
     requires = ["poetry-core>=1.0.0"]
     build-backend = "poetry.core.masonry.api"
