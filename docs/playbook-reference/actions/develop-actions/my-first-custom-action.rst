@@ -172,6 +172,10 @@ Follow :ref:`Loading Custom Actions into Robusta` to enable persistent playbooks
 
 Use this useful debugging commands to make sure your action ( ``report_scheduling_failure``) is loaded:
 
+.. note::
+
+    Add ``-n <namespace>`` to the ``kubectl`` and ``helm`` commands that read or change Robusta if it isn't installed in your current namespace.
+
 .. code-block:: bash
 
     $ kubectl logs deployment/robusta-runner -c runner # see errors, see our playbook loaded
@@ -180,7 +184,7 @@ Use this useful debugging commands to make sure your action ( ``report_schedulin
     2022-08-03 10:53:14.116 INFO     importing actions from my_playbook_repo.report_scheduling_failure
     ...
 
-    $ kubectl exec deployment/robusta-runner -c runner -- ls /etc/robusta/playbooks/storage # see if your custom action package was copied
+    $ kubectl exec deployment/robusta-runner -c runner -- ls /etc/robusta/playbooks/storage # your custom action package should be among the entries
     robusta-pending-pod-playbook
 
 Connecting the trigger to the action - a **playbook** is born!

@@ -49,19 +49,11 @@ To test, deploy a resource-intensive pod to intentionally trigger the defined al
 
 We can wait for the alert to fire, or we can speed things up and simulate the alert, as if it fired immediately:
 
-Forward a local port to your AlertManager:
+Send AlertManager the alert as shown in the **AlertManager API** tab of :ref:`Verify it Works <send-alertmanager-test-alert>`, with these labels, about one of your pods:
 
-.. code-block:: bash
+.. code-block:: json
 
-    kubectl port-forward -n <alertmanager-namespace> svc/<alertmanager-service> 9093:9093
-
-In a second terminal, send it the alert, about one of your pods:
-
-.. code-block:: bash
-
-    curl -X POST http://localhost:9093/api/v2/alerts \
-      -H "Content-Type: application/json" \
-      -d '[{"labels": {"alertname": "KubeContainerCPURequestAlert", "severity": "critical", "namespace": "<pod-namespace>", "pod": "<pod-name>", "label1": "test", "label2": "alert"}}]'
+    {"alertname": "KubeContainerCPURequestAlert", "severity": "critical", "namespace": "<pod-namespace>", "pod": "<pod-name>", "label1": "test", "label2": "alert"}
 
 Once the alert fires, a notification will arrive with external links included.
 

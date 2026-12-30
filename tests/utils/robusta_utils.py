@@ -81,7 +81,7 @@ class RobustaController:
             yaml.safe_dump(values, values_file, sort_keys=False)
 
     @staticmethod
-    def _run_cmd(cmd, timeout=None) -> str:
+    def _run_cmd(cmd) -> str:
         env = os.environ.copy()
 
         # in windows we need to set shell=True or else PATH is ignored and subprocess.run can't find poetry
@@ -93,7 +93,7 @@ class RobustaController:
         logging.debug(f"Running cmd: {cmd_for_printing}")
 
         try:
-            result = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=shell, timeout=timeout)
+            result = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=shell)
             logging.debug(f"cmd result={result}")
         except Exception as e:
             logging.warning(f"failure running cmd: {cmd_for_printing}")
