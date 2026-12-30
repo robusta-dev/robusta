@@ -65,7 +65,7 @@ fi
 
 if [ $FAST_MODE -eq 0 ]; then
   echo "Installing builtin playbooks"
-  uv pip install --no-deps -e ./deployment/playbooks/defaults
+  uv pip install --python .venv --no-deps -e ./deployment/playbooks/defaults
 fi
 
 export PLAYBOOKS_CONFIG_FILE_PATH=./deployment/playbooks/active_playbooks.yaml
