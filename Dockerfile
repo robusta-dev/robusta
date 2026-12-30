@@ -20,8 +20,11 @@ RUN python -m venv /app/venv --upgrade-deps && \
 ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# Install Poetry
-RUN curl -sSL https://install.python-poetry.org | python3 -
+# Install Poetry in its own environment, at the version CI uses
+COPY .github/poetry-requirements.txt /tmp/poetry-requirements.txt
+RUN /usr/local/bin/python3 -m venv /opt/poetry \
+    && /opt/poetry/bin/pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/poetry-requirements.txt \
+    && ln -s /opt/poetry/bin/poetry /usr/local/bin/poetry
 RUN poetry config virtualenvs.create false
 
 # Install gcc to compile ruamel.yaml.clib, wheel is missing.

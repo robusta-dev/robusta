@@ -22,7 +22,7 @@ Self-hosted deployments are available on enterprise plans — contact support@ro
 Pricing
 ^^^^^^^^^^^^
 
-The SaaS Platform is `free to get started <https://home.robusta.dev/pricing>`_, with paid tiers for larger teams and advanced features. Self-hosted deployments require an enterprise plan.
+The SaaS Platform is :robusta-url:`free to get started <https://platform.robusta.dev/signup>`, with paid tiers for larger teams and advanced features. Self-hosted deployments require an enterprise plan.
 
 Open Source
 ^^^^^^^^^^^^

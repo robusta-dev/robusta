@@ -27,7 +27,7 @@ Authentication
 
 You'll need your API key and account ID:
 
-1. **Account ID**: Found in the Robusta platform under **Settings** → **General**
+1. **Account ID**: Found in the Robusta platform under **Settings** → **Workspace**
 2. **API Key**: Generate this in the Robusta platform under **Settings** → **API Keys** → **New API Key**
 
 For detailed API documentation including request format, authentication, and examples, see :doc:`Send Alerts API <send-alerts-api>`.

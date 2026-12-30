@@ -601,7 +601,7 @@ platformPlaybooks:
 disabledPlaybooks: []
 
 image:
-  registry: robustadev
+  registry: us-central1-docker.pkg.dev/genuine-flight-317411/robusta
 
 # parameters for the robusta forwarder deployment
 kubewatch:
@@ -610,7 +610,7 @@ kubewatch:
   # Used with namespace-scoped runner installs - see docs: "RBAC: Namespace-Scoped Runner".
   enabled: true
   image: ~ # image can be used to override image.registry/imageName
-  imageName: kubewatch:v2.17.0
+  imageName: kubewatch:v4.0.0
   imagePullPolicy: IfNotPresent
   revisionHistoryLimit: 10
   pprof: True
@@ -698,6 +698,12 @@ runner:
   certificate: "" # base64 encoded
   createServiceAccount: true
   customServiceAccount: "" # to override the runner service account
+  # API key on all runner endpoints but /healthz and /metrics, generated once into robusta-runner-api-auth.
+  # /api/alerts accepts requests without it for one release, and logs each one.
+  apiAuth:
+    enabled: true
+    apiKey: ""  # generated when empty
+    existingSecret: ""  # your own Secret with the key "apiKey", see docs for the bundled AlertManager
   resources:
     requests:
       cpu: 250m
@@ -743,6 +749,13 @@ runner:
     # DISABLE_ALERTMANAGER_DISCOVERY) - entries in runner.additional_env_vars override them.
     # See docs: "RBAC: Namespace-Scoped Runner". Default false = cluster-wide, as always.
     namespaceScoped: false
+  # See docs: "Runner Network Policy"
+  networkPolicy:
+    enabled: true
+    strict: false
+    allowedCidrs: []
+    extraIngress: []
+    extraEgress: []
   # set to override global.imagePullSecrets for the runner; leave empty to inherit the global
   imagePullSecrets: []
   extraVolumes: []
@@ -822,7 +835,12 @@ kube-prometheus-stack:
           webhook_configs:
             - url: 'http://{{ .Release.Name }}-runner.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}/api/alerts'
               send_resolved: true
+              http_config:
+                authorization:
+                  credentials_file: /etc/alertmanager/secrets/robusta-runner-api-auth/apiKey
     alertmanagerSpec:
+      secrets:
+        - robusta-runner-api-auth
       resources:
         requests:
           cpu: 50m

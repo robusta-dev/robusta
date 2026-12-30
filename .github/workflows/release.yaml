@@ -1,22 +1,35 @@
 name: Release Robusta
 
 on:
-  release:
-    types: [published]
+  # started by start-release.yaml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to release. Its commit has to be on master.
+        required: true
+        type: string
+      commit:
+        description: Full hash of the commit the tag points to.
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag }}
 
 env:
   PROJECT_ID: ${{ secrets.GKE_PROD_PROJECT }}
   # ` ``  GKE_ZONE: us-central1-c   # TODO: update to cluster zone
-  RELEASE_VER: ${{ github.event.release.tag_name }}
+  RELEASE_VER: ${{ inputs.tag }}
   # A runner release ships the chart and the runner under one version. holmes-bump.yaml ships
   # chart-only patch versions that keep an already-published RUNNER_VERSION.
-  CHART_VERSION: ${{ github.event.release.tag_name }}
-  RUNNER_VERSION: ${{ github.event.release.tag_name }}
+  CHART_VERSION: ${{ inputs.tag }}
+  RUNNER_VERSION: ${{ inputs.tag }}
 
 jobs:
   setup-build-publish-deploy:
     name: Build images
     runs-on: ubuntu-latest
+    environment: release
 
     permissions:
       contents: read
@@ -26,6 +39,30 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select the release commit
+        env:
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::the tag is not a version like 1.2.3"; exit 1
+          fi
+          commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+          # the commit is an input, so every attempt of a run builds the same one
+          if [ "$commit" != "$COMMIT" ]; then
+            echo "::error::tag $TAG points to $commit, not to $COMMIT"; exit 1
+          fi
+          # GITHUB_SHA is the commit of master that this run started on
+          if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+            echo "::error::tag $TAG is not on master; merge its commit first"; exit 1
+          fi
+          git checkout --quiet --detach "$commit"
+          echo "Releasing $TAG from $commit"
 
       - name: Get release version
         run: echo "$RELEASE_VER"
@@ -57,89 +94,48 @@ jobs:
       - name: Configure Docker Registry
         run: gcloud auth configure-docker us-central1-docker.pkg.dev
 
-
-      - run: |-
-          curl -Lo skaffold https://storage.googleapis.com/skaffold/releases/latest/skaffold-linux-amd64
-          chmod a+x skaffold
-
       - name: Update package version
         run: helm/stamp_versions.sh "$CHART_VERSION" "$RUNNER_VERSION"
 
       # Set up the buildx to run build for multiple platforms
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c5ffa2a61740d9877bd1f40899a87c8ec93b0d9f
+        with:
+          cache-image: false
 
       - name: Docker Setup Buildx
         uses: docker/setup-buildx-action@bea6a01aa40b4d58b0382d47e1c4a70137af67b1
         with:
+          cache-binary: false
           config-inline: |
             [worker.oci]
               enabled = true
               platforms = [ "linux/amd64", "linux/arm64" ]
 
-      # see https://github.com/GoogleContainerTools/skaffold/issues/4842
-      - name: Cache skaffold image builds & config
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.skaffold/
-          key: fixed-${{ github.sha }}
-          restore-keys: |
-            fixed-${{ github.sha }}
-            fixed-
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build with skaffold
-        run: ./skaffold build --profile release --file-output=container-ids.json --tag="$RUNNER_VERSION"
-
-      - name: Save artifact with tags of built containers
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: container-ids
-          path: container-ids.json
-
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: 3.11
-
-      - name: Install dependencies
+      # A published tag cannot be pushed again. Only a re-run of the same release keeps the image it already pushed.
+      - name: Build and push the runner image
+        env:
+          IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/robusta-runner
         run: |
-          python -m pip install --upgrade pip
-          pip install twine
-
-      - name: Prepare pypi dist
-        run: |
-          curl -sSL https://install.python-poetry.org | python3 - --version 1.4.0
-          poetry config virtualenvs.create false
-          poetry install --extras "all"
-          poetry build
-          python3 scripts/check_package_files.py --strip src/ dist/*
-          poetry publish -u __token__ -p ${{ secrets.PYPI_PROJECT_TOKEN }}
+          if docker buildx imagetools inspect "$IMAGE:$RUNNER_VERSION" > /dev/null 2>&1; then
+            if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+              echo "::error::$IMAGE:$RUNNER_VERSION already exists; release a new version"; exit 1
+            fi
+            echo "::notice::$IMAGE:$RUNNER_VERSION is already published, keeping it"
+            exit 0
+          fi
+          docker buildx build \
+            --platform linux/arm64,linux/amd64 \
+            --tag "$IMAGE:$RUNNER_VERSION" \
+            --push \
+            .
 
       - name: Save artifact with helm chart
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: helm-chart
           path: helm/robusta/
-
-      - name: Release Docker to Dockerhub
-        run: |-
-          docker buildx build \
-          --build-arg BUILDKIT_INLINE_CACHE=1 \
-          --platform linux/arm64,linux/amd64 \
-          --cache-from us-central1-docker.pkg.dev/genuine-flight-317411/devel/robusta:cache \
-          --tag "robustadev/robusta-runner:$RUNNER_VERSION" \
-          --push \
-          .
-
-      - name: Upload helm chart
-        run: |
-          cd helm && ./upload_chart.sh
+          overwrite: true
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -153,3 +149,8 @@ jobs:
           helm package helm/robusta
           helm/check_chart_files.sh "robusta-$CHART_VERSION.tgz"
           helm push "robusta-$CHART_VERSION.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
+
+      # Last, because a re-run stops once this chart version is published.
+      - name: Upload helm chart
+        run: |
+          cd helm && ./upload_chart.sh

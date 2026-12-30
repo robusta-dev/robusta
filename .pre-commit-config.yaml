@@ -7,14 +7,13 @@ repos:
   #     - id: end-of-file-fixer
   #     - id: trailing-whitespace
 
+  # Same Poetry version as .github/poetry-requirements.txt, which CI and the Dockerfile install
   - repo: https://github.com/python-poetry/poetry
-    rev: 1.8.5
+    rev: 7c7af71ba206dadd2ff7eda19b9a4c90c4349754  # frozen: 2.3.4
     hooks:
       - id: poetry-check
       - id: poetry-lock
         pass_filenames: false
-        args:
-          - --no-update
 
   # - repo: https://github.com/ambv/black
   #   rev: 22.3.0

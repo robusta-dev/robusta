@@ -45,6 +45,22 @@ dnsPolicy: ClusterFirst
 {{- end -}}
 {{- end -}}
 
+{{- define "robusta.apiAuthEnv" -}}
+{{- $apiAuth := .Values.runner.apiAuth | default dict }}
+{{- if dig "enabled" true $apiAuth }}
+- name: RUNNER_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $apiAuth.existingSecret | default "robusta-runner-api-auth" }}
+      key: apiKey
+- name: RUNNER_API_AUTH_CHECKSUM  # rolls the pods when apiAuth changes
+  value: {{ toYaml $apiAuth | sha256sum }}
+{{- else }}
+- name: RUNNER_API_AUTH_ENABLED
+  value: "false"
+{{- end }}
+{{- end }}
+
 {{- define "robusta.krrCronJobEnabled" -}}
 {{- $hasRobustaSink := false }}
 {{- range .Values.sinksConfig }}
@@ -219,6 +235,13 @@ sinks_config:
 {{ end }}
 
 {{/*
+The config stored in robusta-playbooks-config-secret: the Holmes-only one when runner.enabled=false.
+*/}}
+{{- define "robusta.activeConfigfile" -}}
+{{- include (ternary "robusta.configfile" "robusta.holmesOnlyConfigfile" (dig "enabled" true .Values.runner)) . }}
+{{- end -}}
+
+{{/*
 Determine if this is a Robusta SaaS environment.
 Returns "true" if ROBUSTA_UI_DOMAIN is not set OR ends with ".robusta.dev"
 */}}
@@ -247,4 +270,42 @@ Returns the user-provided value if set, otherwise returns the default SaaS DSN i
 https://18ac614b2d7fbbb3c7a7789b946506e1@o4510692373299200.ingest.de.sentry.io/4510707940982864
 {{- else -}}
 {{- end -}}
+{{- end -}}
+
+{{/*
+Where the configured Prometheus, Alertmanager and Robusta store live, one per line: namespace=NAME for in-cluster services, port=NUMBER for the rest.
+*/}}
+{{- define "robusta.runnerConfiguredEndpoints" -}}
+{{- $urls := list .Values.globalConfig.prometheus_url .Values.globalConfig.alertmanager_url -}}
+{{- range .Values.sinksConfig }}
+{{- $urls = append $urls (dig "token" "" (.robusta_sink | default dict) | b64dec | fromJson | dig "store_url" "") }}
+{{- end -}}
+{{- range compact $urls }}
+{{- $host := regexReplaceAll "^https?://([^/@]*@)?" . "" | regexFind "^[A-Za-z0-9.-]+(:[0-9]+)?" -}}
+{{- if regexMatch "^[^.]+\\.[^.]+\\.svc([.:]|$)" $host }}
+{{- printf "namespace=%s\n" (index (splitList "." $host) 1) }}
+{{- else if $host }}
+{{- printf "port=%s\n" (regexFind ":[0-9]+$" $host | trimPrefix ":" | default (ternary "80" "443" (hasPrefix "http://" .))) }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+Peers the runner NetworkPolicy allows besides the release namespace: namespaces of bundled charts and configured in-cluster integrations, and allowedCidrs.
+*/}}
+{{- define "robusta.runnerNetworkPolicyPeers" -}}
+{{- $prometheusStack := index .Values "kube-prometheus-stack" -}}
+{{- $namespaces := list $prometheusStack.namespaceOverride (dig "alertmanager" "namespaceOverride" "" $prometheusStack) (dig "grafana" "namespaceOverride" "" $prometheusStack) -}}
+{{- range regexFindAll "namespace=[^\n]+" (include "robusta.runnerConfiguredEndpoints" .) -1 }}
+{{- $namespaces = append $namespaces (trimPrefix "namespace=" .) }}
+{{- end -}}
+{{- range $namespaces | compact | uniq }}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ . | quote }}
+{{- end }}
+{{- range .Values.runner.networkPolicy.allowedCidrs }}
+- ipBlock:
+    cidr: {{ . }}
+{{- end }}
 {{- end -}}

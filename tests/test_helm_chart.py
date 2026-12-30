@@ -410,7 +410,7 @@ def test_krr_cronjob_keeps_job_labels_and_defaults():
     assert job["spec"]["ttlSecondsAfterFinished"] == 43200
     assert job["spec"]["activeDeadlineSeconds"] == 3600
     container = pod["spec"]["containers"][0]
-    assert container["image"] == "robustadev/krr:v1.30.0"
+    assert container["image"] == "us-central1-docker.pkg.dev/genuine-flight-317411/robusta/krr:v2.0.0"
     assert container["imagePullPolicy"] == "Always"
     assert container["resources"] == {"requests": {"memory": "2Gi"}, "limits": {"memory": "2Gi"}}
     assert "securityContext" not in container
@@ -475,7 +475,7 @@ def test_krr_cronjob_own_settings(tmp_path):
     assert job["metadata"]["annotations"] == job["spec"]["template"]["metadata"]["annotations"] == {"team": "test"}
     assert container["image"] == "registry.example/krr:v1"
     assert container["resources"] == {"requests": {"memory": "2Gi"}, "limits": {"memory": "3Gi"}}
-    assert [var["name"] for var in container["env"]] == ["PROMETHEUS_TOKEN"]
+    assert [var["name"] for var in container["env"]] == ["RUNNER_API_KEY", "RUNNER_API_AUTH_CHECKSUM", "PROMETHEUS_TOKEN"]
     assert container["envFrom"] == [{"secretRef": {"name": "krr-env"}}]
 
 
@@ -516,3 +516,147 @@ def test_openshift_scc_rendering():
     docs = render_full_chart(["--set", f"openshift.enabled=true,openshift.createScc=true,{retired_values}"])
     assert [doc["metadata"]["name"] for doc in docs if doc["kind"] == "SecurityContextConstraints"] == ["robusta-scc"]
     assert "privileged" not in yaml.safe_dump(get_doc(docs, "ClusterRole", "runner-cluster-role"))
+
+
+ON_PREM_TOKEN = base64.b64encode(b'{"store_url": "http://platform.example.com:8000"}').decode()
+NETWORK_POLICY_ARGS = ["-s", "templates/runner-networkpolicy.yaml"]
+BUNDLED_CALLERS = [
+    {"podSelector": {"matchExpressions": [{"key": "app", "operator": "In", "values": ["release-name-forwarder", "krr.robusta.dev"]}]}},
+    {"podSelector": {"matchExpressions": [{"key": "app.kubernetes.io/name", "operator": "In", "values": ["alertmanager", "prometheus"]}]}},
+]
+
+
+def test_network_policy_can_be_disabled():
+    assert get_doc(render_full_chart(["--set", "runner.networkPolicy.enabled=false"]), "NetworkPolicy") is None
+
+
+def test_basic_network_policy_restricts_only_ingress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS), "NetworkPolicy")
+    assert policy["spec"]["policyTypes"] == ["Ingress"]
+    assert policy["spec"]["ingress"] == [{"ports": [{"port": 5000, "protocol": "TCP"}], "from": BUNDLED_CALLERS}]
+
+
+def test_strict_network_policy_restricts_egress():
+    policy = get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"]), "NetworkPolicy")
+    egress_ports = {rule["port"] for rule in policy["spec"]["egress"][1]["ports"]}
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["spec"]["ingress"][0]["from"] == BUNDLED_CALLERS
+    assert policy["spec"]["egress"][0]["to"] == [{"podSelector": {}}]
+    assert egress_ports == {53, 5353, 443, 6443}
+
+
+def strict_network_policy(extra_args: List[str]) -> dict:
+    return get_doc(render_chart(NETWORK_POLICY_ARGS + ["--set", "runner.networkPolicy.strict=true"] + extra_args), "NetworkPolicy")["spec"]
+
+
+def namespace_peer(namespace: str) -> dict:
+    return {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": namespace}}}
+
+
+@pytest.mark.parametrize(
+    "values,peer",
+    [
+        ("runner.networkPolicy.allowedCidrs[0]=10.0.0.5/32", {"ipBlock": {"cidr": "10.0.0.5/32"}}),
+        ("kube-prometheus-stack.namespaceOverride=monitoring", namespace_peer("monitoring")),
+        ("kube-prometheus-stack.alertmanager.namespaceOverride=alerting", namespace_peer("alerting")),
+        ("kube-prometheus-stack.grafana.namespaceOverride=dashboards", namespace_peer("dashboards")),
+        ("globalConfig.prometheus_url=http://prometheus.monitoring.svc.cluster.local:9090", namespace_peer("monitoring")),
+        ("globalConfig.alertmanager_url=http://alertmanager.alerting.svc:9093", namespace_peer("alerting")),
+        ("globalConfig.prometheus_url=http://prometheus.true.svc:9090", namespace_peer("true")),
+    ],
+)
+def test_strict_network_policy_peers_allowed_both_ways(values, peer):
+    spec = strict_network_policy(["--set", values])
+    assert peer in spec["ingress"][0]["from"]
+    assert peer in spec["egress"][0]["to"]
+    assert {rule["port"] for rule in spec["egress"][1]["ports"]} == {53, 5353, 443, 6443}
+
+
+@pytest.mark.parametrize(
+    "values,ports",
+    [
+        ("globalConfig.prometheus_url=https://prometheus.example.com:9090", {9090}),
+        ("globalConfig.prometheus_url=http://prometheus.example.com", {80}),
+        ("globalConfig.prometheus_url=https://prometheus.example.com", set()),
+        ("globalConfig.alertmanager_url=https://alertmanager.example.com:9093", {9093}),
+        (f"sinksConfig[1].robusta_sink.token={ON_PREM_TOKEN}", {8000}),
+    ],
+)
+def test_strict_network_policy_egress_ports_follow_configuration(values, ports):
+    egress_ports = {rule["port"] for rule in strict_network_policy(["--set-string", values])["egress"][1]["ports"]}
+    assert egress_ports == {53, 5353, 443, 6443} | ports
+
+
+def test_strict_network_policy_keeps_extra_rules():
+    extra_rule = "ports[0].port=8428"
+    extra_args = ["--set", f"runner.networkPolicy.extraIngress[0].{extra_rule},runner.networkPolicy.extraEgress[0].{extra_rule}"]
+    spec = strict_network_policy(extra_args)
+    assert spec["ingress"][-1] == spec["egress"][-1] == {"ports": [{"port": 8428}]}
+
+
+def holmes_pod_annotations(extra_args: Optional[List[str]] = None) -> dict:
+    cmd = [
+        "helm",
+        "template",
+        str(CHART_PATH),
+        "--set",
+        "enableHolmesGPT=true",
+        "--set",
+        "clusterName=test",
+        "--set",
+        "sinksConfig[0].robusta_sink.name=robusta_ui_sink",
+        "--set",
+        "sinksConfig[0].robusta_sink.token=token",
+        "-s",
+        "charts/holmes/templates/holmes.yaml",
+    ] + (extra_args or [])
+    docs = [doc for doc in yaml.safe_load_all(subprocess.check_output(cmd, text=True)) if doc]
+    return get_doc(docs, "Deployment", "holmes")["spec"]["template"]["metadata"]["annotations"]
+
+
+def robusta_config_checksum(extra_args: Optional[List[str]] = None) -> str:
+    return holmes_pod_annotations(extra_args)["checksum/robusta-config"]
+
+
+def test_holmes_rolls_when_its_robusta_config_changes():
+    baseline = robusta_config_checksum()
+    assert robusta_config_checksum(["--set", "clusterName=renamed"]) != baseline
+    assert robusta_config_checksum(["--set", "globalConfig.cluster_name=renamed"]) != baseline
+    assert robusta_config_checksum(["--set", "sinksConfig[0].robusta_sink.token=rotated"]) != baseline
+
+
+def test_holmes_rolls_when_the_legacy_robusta_api_key_changes():
+    # A robustaApiKey replaces sinksConfig in the rendered config.
+    legacy = ["--set", "robustaApiKey=token"]
+    assert robusta_config_checksum(legacy) != robusta_config_checksum(legacy + ["--set", "robustaApiKey=rotated"])
+
+
+def test_holmes_ignores_robusta_config_it_does_not_read():
+    baseline = robusta_config_checksum()
+    assert robusta_config_checksum(["--set", "clusterZone=zone"]) == baseline
+    assert robusta_config_checksum(["--set", "disabledPlaybooks[0]=WeeklyKRRScan"]) == baseline
+
+
+def test_holmes_robusta_config_checksum_keeps_user_pod_annotations():
+    annotations = holmes_pod_annotations(["--set", "holmes.podAnnotations.team=sre"])
+    assert annotations["team"] == "sre"
+    assert "checksum/robusta-config" in annotations
+
+
+@pytest.mark.parametrize(
+    "values, change",
+    [
+        # The Holmes-only config ignores globalConfig.cluster_name.
+        ("globalConfig.cluster_name=other", "clusterName=renamed"),
+        # The Holmes-only config keeps sinksConfig when slackApiKey is set.
+        ("slackApiKey=key,slackChannel=channel", "sinksConfig[0].robusta_sink.token=rotated"),
+    ],
+)
+def test_holmes_only_rolls_when_its_robusta_config_changes(values, change):
+    args = ["--set", "runner.enabled=false", "--set", values]
+    assert robusta_config_checksum(args) != robusta_config_checksum(args + ["--set", change])
+
+
+@pytest.mark.parametrize("ignored_value", ["slackApiKey=key", "playbooks[0].name=old"])
+def test_holmes_only_renders_with_values_it_ignores(ignored_value):
+    assert robusta_config_checksum(["--set", "runner.enabled=false", "--set", ignored_value])

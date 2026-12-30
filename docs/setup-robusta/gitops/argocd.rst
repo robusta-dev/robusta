@@ -54,6 +54,8 @@ Example ``generated_values.yaml``:
 
     Read this guide about :ref:`Managing Secrets`.
 
+    Set ``runner.apiAuth.apiKey`` or ``runner.apiAuth.existingSecret``, see :doc:`/setup-robusta/runner-api-authentication`.
+
 
 Configure ArgoCD in the UI
 --------------------------------

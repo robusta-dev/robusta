@@ -22,9 +22,6 @@ cssselect = "^1.1.0"
 rsa = "^4.8"
 humanize = "^3.13.1"
 
-[tool.poetry.dev-dependencies]
-robusta-api = "^0.14"
-
 [build-system]
 requires = ["poetry-core>=1.0.0"]
 build-backend = "poetry.core.masonry.api"

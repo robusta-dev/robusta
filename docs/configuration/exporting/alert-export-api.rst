@@ -24,7 +24,7 @@ Query Parameters
      - Required
    * - ``account_id``
      - string
-     - The unique account identifier (found in the Robusta UI under **Settings** -> **General**).
+     - The unique account identifier (found in the Robusta UI under **Settings** -> **Workspace**).
      - Yes
    * - ``start_ts``
      - string
@@ -55,7 +55,7 @@ The following ``curl`` command demonstrates how to export alert history data for
 
 In the command, make sure to replace the following placeholders:
 
-- ``ACCOUNT_ID``: Your account ID, which can be found in the Robusta UI under **Settings** -> **General**.
+- ``ACCOUNT_ID``: Your account ID, which can be found in the Robusta UI under **Settings** -> **Workspace**.
 - ``API-KEY``: Your API Key for authentication. You can generate this token in the platform by navigating to **Settings** -> **API Keys** -> **New API Key**, and creating a key with the "Read Alerts" permission.
 
 Request Headers
