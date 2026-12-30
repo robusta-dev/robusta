@@ -46,6 +46,8 @@ Send a test alert to AlertManager:
 
         If AlertManager runs outside the cluster, skip the port-forward and send the request to its address.
 
+        AlertManager also sends this alert to any other receiver its routes match, such as a paging service.
+
 If everything is setup properly, this alert will reach Robusta. It will show up in the Robusta UI, Slack, and other configured sinks.
 
 .. note::
