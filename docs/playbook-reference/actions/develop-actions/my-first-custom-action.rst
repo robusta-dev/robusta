@@ -170,11 +170,11 @@ Follow this quick guide to learn how to package your python file for Robusta: :r
 
 Follow :ref:`Loading Custom Actions into Robusta` to enable persistent playbooks storage and copy your repository into the runner pod. Use your repository's folder name, here ``robusta-pending-pod-playbook``, in place of ``my-playbooks-project-root``.
 
-Use this useful debugging commands to make sure your action ( ``report_scheduling_failure``) is loaded:
-
 .. note::
 
     Add ``-n <namespace>`` to the ``kubectl`` and ``helm`` commands that read or change Robusta if it isn't installed in your current namespace.
+
+Use this useful debugging commands to make sure your action ( ``report_scheduling_failure``) is loaded:
 
 .. code-block:: bash
 
