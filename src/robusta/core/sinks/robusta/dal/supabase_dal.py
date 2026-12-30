@@ -8,7 +8,6 @@ import threading
 import weakref
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
-from uuid import uuid4
 from cachetools import TTLCache
 import httpx
 import requests
@@ -41,7 +40,7 @@ from robusta.core.reporting.base import Finding
 from robusta.core.reporting.blocks import EventsBlock, EventsRef, ScanReportBlock, ScanReportRow
 from robusta.core.reporting.consts import EnrichmentAnnotation, ScanState, ScanType
 from robusta.core.sinks.robusta.dal.model_conversion import ModelConversion
-from robusta.core.sinks.robusta.dal.table_store import INVENTORY_COLUMNS, TableStore
+from robusta.core.sinks.robusta.dal.table_store import TableStore
 from robusta.core.sinks.robusta.rrm.account_resource_fetcher import AccountResourceFetcher
 from robusta.core.sinks.robusta.rrm.types import (
     AccountResource,
@@ -60,6 +59,13 @@ UPDATE_CLUSTER_NODE_COUNT = "agent_update_cluster_node_count_v1"
 OPENSHIFT_GROUPS_TABLE = "OpenshiftGroups"
 STORE_FUNCTION_NOT_FOUND = "PGRST202"
 INVENTORY_BATCH_SIZE = 1000
+INVENTORY_STORE_FUNCTIONS = {
+    SERVICES_TABLE: ("agent_upsert_services_v1", "agent_prune_services_v1", "service_key"),
+    NODES_TABLE: ("agent_upsert_nodes_v1", "agent_prune_nodes_v1", "name"),
+    JOBS_TABLE: ("agent_upsert_jobs_v1", "agent_prune_jobs_v1", "service_key"),
+    NAMESPACES_TABLE: ("agent_upsert_namespaces_v1", "agent_prune_namespaces_v1", "name"),
+    OPENSHIFT_GROUPS_TABLE: ("agent_upsert_openshift_groups_v1", None, None),
+}
 
 
 logging.info("Patching supabase_request_builder.pre_select")
@@ -357,12 +363,12 @@ class SupabaseDal(AccountResourceFetcher):
         return self.__call_store(function, {"_cluster": self.cluster, **params})
 
     def __upsert_inventory(self, table: str, rows: List[Dict[Any, Any]], full_sync: bool) -> None:
+        upsert_function, prune_function, key_column = INVENTORY_STORE_FUNCTIONS[table]
         for batch_start in range(0, len(rows), INVENTORY_BATCH_SIZE):
             batch = rows[batch_start : batch_start + INVENTORY_BATCH_SIZE]
-            self.__rpc("agent_upsert_inventory_v1", _table=table, _rows=batch)
-        if full_sync and table != OPENSHIFT_GROUPS_TABLE:
-            keys = [row[INVENTORY_COLUMNS[table][1]] for row in rows]
-            self.__rpc("agent_prune_inventory_v1", _table=table, _keys=keys)
+            self.__rpc(upsert_function, _rows=batch)
+        if full_sync and prune_function:
+            self.__rpc(prune_function, _keys=[row[key_column] for row in rows])
 
     def set_scan_state(self, scan_id: str, state: ScanState, metadata: dict) -> None:
         try:
@@ -543,7 +549,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            self.__rpc("agent_delete_inventory_v1", _table=NODES_TABLE, _key=node_name)
+            self.__rpc("agent_delete_node_v1", _name=node_name)
         except Exception as e:
             logging.exception(f"Failed to delete node {node_name} error: {e}")
             raise
@@ -553,7 +559,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            self.__rpc("agent_delete_inventory_v1", _table=SERVICES_TABLE, _key=service_key)
+            self.__rpc("agent_delete_service_v1", _service_key=service_key)
         except Exception as e:
             logging.exception(f"Failed to delete service {service_key} error: {e}")
             raise
@@ -563,7 +569,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            self.__rpc("agent_delete_inventory_v1", _table=JOBS_TABLE, _key=job.get_service_key())
+            self.__rpc("agent_delete_job_v1", _service_key=job.get_service_key())
         except Exception as e:
             logging.exception(f"Failed to delete job {job} error: {e}")
             raise
@@ -573,7 +579,7 @@ class SupabaseDal(AccountResourceFetcher):
             return
 
         try:
-            self.__rpc("agent_delete_inventory_v1", _table=NAMESPACES_TABLE, _key=namespace_name)
+            self.__rpc("agent_delete_namespace_v1", _name=namespace_name)
         except Exception as e:
             logging.exception(f"Failed to delete namespace {namespace_name} error: {e}")
             raise
@@ -802,6 +808,4 @@ class SupabaseDal(AccountResourceFetcher):
         return session_token
     
     def create_session_token(self) -> str:
-        token = str(uuid4())
-        self.__call_store("agent_create_session_token_v1", {"_token": token})
-        return token
+        return self.__call_store("agent_create_session_token_v1", {})

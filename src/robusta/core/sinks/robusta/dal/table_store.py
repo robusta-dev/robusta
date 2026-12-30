@@ -1,8 +1,11 @@
-from typing import Any, Callable, Dict, List, Optional
+import logging
+from typing import Any, Callable, Dict, List, Optional, Set
+from uuid import uuid4
 
 from postgrest.types import ReturnMethod
 from supabase import Client
 
+STORED_KEYS_PAGE_SIZE = 1000
 INVENTORY_COLUMNS = {
     "Services": ("cluster", "service_key"),
     "OpenshiftGroups": ("cluster", "service_key"),
@@ -30,23 +33,75 @@ class TableStore:
     def __scan_meta(self, _scan_id: str, values: Dict[str, Any]) -> None:
         self.client.table("ScansMeta").update(values).eq("scan_id", _scan_id).execute()
 
-    def agent_upsert_inventory_v1(self, _cluster: str, _table: str, _rows: List[Dict[str, Any]]) -> None:
-        if _rows:
-            self.client.table(_table).upsert(_rows, returning=ReturnMethod.minimal).execute()
+    def __upsert(self, table: str, rows: List[Dict[str, Any]]) -> None:
+        if rows:
+            self.client.table(table).upsert(rows, returning=ReturnMethod.minimal).execute()
 
-    def agent_prune_inventory_v1(self, _cluster: str, _table: str, _keys: List[str]) -> None:
-        key_column = INVENTORY_COLUMNS[_table][1]
-        stored_rows = self.__cluster_rows(self.client.table(_table).select(key_column), _table, _cluster).execute().data
-        for stored_key in {row[key_column] for row in stored_rows} - set(_keys):
-            self.agent_delete_inventory_v1(_cluster, _table, stored_key)
+    def __prune(self, table: str, cluster: str, keys: List[str]) -> None:
+        key_column = INVENTORY_COLUMNS[table][1]
+        for stored_key in self.__stored_keys(table, cluster, key_column) - set(keys):
+            self.__delete(table, cluster, stored_key)
 
-    def agent_delete_inventory_v1(self, _cluster: str, _table: str, _key: str) -> None:
-        delete = self.client.table(_table).delete(returning=ReturnMethod.minimal)
-        self.__cluster_rows(delete, _table, _cluster).eq(INVENTORY_COLUMNS[_table][1], _key).execute()
+    def __stored_keys(self, table: str, cluster: str, key_column: str) -> Set[str]:
+        stored_keys: Set[str] = set()
+        page_start = 0
+        while True:
+            query = self.__cluster_rows(self.client.table(table).select(key_column), table, cluster)
+            page = query.order(key_column).range(page_start, page_start + STORED_KEYS_PAGE_SIZE - 1).execute().data
+            stored_keys.update(row[key_column] for row in page)
+            if len(page) < STORED_KEYS_PAGE_SIZE:
+                return stored_keys
+            page_start += STORED_KEYS_PAGE_SIZE
+
+    def __delete(self, table: str, cluster: str, key: str) -> None:
+        delete = self.client.table(table).delete(returning=ReturnMethod.minimal)
+        self.__cluster_rows(delete, table, cluster).eq(INVENTORY_COLUMNS[table][1], key).execute()
+
+    def agent_upsert_services_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Services", _rows)
+
+    def agent_prune_services_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Services", _cluster, _keys)
+
+    def agent_delete_service_v1(self, _cluster: str, _service_key: str) -> None:
+        self.__delete("Services", _cluster, _service_key)
+
+    def agent_upsert_nodes_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Nodes", _rows)
+
+    def agent_prune_nodes_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Nodes", _cluster, _keys)
+
+    def agent_delete_node_v1(self, _cluster: str, _name: str) -> None:
+        self.__delete("Nodes", _cluster, _name)
+
+    def agent_upsert_jobs_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Jobs", _rows)
+
+    def agent_prune_jobs_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Jobs", _cluster, _keys)
+
+    def agent_delete_job_v1(self, _cluster: str, _service_key: str) -> None:
+        self.__delete("Jobs", _cluster, _service_key)
+
+    def agent_upsert_namespaces_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("Namespaces", _rows)
+
+    def agent_prune_namespaces_v1(self, _cluster: str, _keys: List[str]) -> None:
+        self.__prune("Namespaces", _cluster, _keys)
+
+    def agent_delete_namespace_v1(self, _cluster: str, _name: str) -> None:
+        self.__delete("Namespaces", _cluster, _name)
+
+    def agent_upsert_openshift_groups_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
+        self.__upsert("OpenshiftGroups", _rows)
 
     def agent_persist_finding_v1(self, _cluster: str, _issue: Dict[str, Any], _evidence: List[Dict[str, Any]]) -> None:
         for evidence in _evidence:
-            self.client.table("Evidence").insert(evidence, returning=ReturnMethod.minimal).execute()
+            try:
+                self.client.table("Evidence").insert(evidence, returning=ReturnMethod.minimal).execute()
+            except Exception:
+                logging.exception(f"Failed to persist evidence of finding {_issue['id']}")
         self.client.table("Issues").insert(_issue, returning=ReturnMethod.minimal).execute()
 
     def agent_insert_resource_events_v1(self, _cluster: str, _rows: List[Dict[str, Any]]) -> None:
@@ -108,11 +163,13 @@ class TableStore:
     def agent_set_account_resource_status_v1(self, _cluster: str, _status: Dict[str, Any]) -> None:
         self.client.table("AccountResourceStatus").upsert(_status).execute()
 
-    def agent_create_session_token_v1(self, _token: str) -> None:
+    def agent_create_session_token_v1(self) -> str:
+        token = str(uuid4())
         self.client.table("AuthTokens").insert(
-            {"account_id": self.account_id, "user_id": self.user_id, "token": _token, "type": "RUNNER"},
+            {"account_id": self.account_id, "user_id": self.user_id, "token": token, "type": "RUNNER"},
             returning=ReturnMethod.minimal,
         ).execute()
+        return token
 
     def agent_cluster_has_findings_v1(self, _cluster: str) -> bool:
         issues = self.client.table("Issues").select("id").eq("account_id", self.account_id).eq("cluster", _cluster)
