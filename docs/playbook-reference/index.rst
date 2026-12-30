@@ -302,34 +302,36 @@ Using ``namedCustomPlaybooks``, you can define playbooks by name. This is useful
 
 They are all merged together into a single playbooks list. This allows you to split away the custom playbooks from ``generated_values.yaml`` to separate files and organize your playbooks.
 
+In Robusta 0.57.0 and earlier, named playbooks load only when ``customPlaybooks`` is also set.
+
 First, add the custom playbooks as a dictionary into a file named ``app_a_playbooks.yaml`` as shown below:
 
 
 .. code-block:: yaml
 
     namedCustomPlaybooks:
-    team-a-app-a:
-      - triggers:
-          - on_prometheus_alert:
-              namespace_prefix: "app-a"
-        actions:
-          - create_finding:
-              aggregation_key: "This is app-a - Requires your attention"
-              severity: HIGH
-              title: "Check app-a out"
-              description: "@monitoring.monitoring this is for you"
-    team-b-app-b:
-      - triggers:
-          - on_prometheus_alert:
-              namespace_prefix: "app-b"
-        actions:
-          # Actions for team-b-app-b here
+      team-a-app-a:
+        - triggers:
+            - on_prometheus_alert:
+                namespace_prefix: "app-a"
+          actions:
+            - create_finding:
+                aggregation_key: "This is app-a - Requires your attention"
+                severity: HIGH
+                title: "Check app-a out"
+                description: "@monitoring.monitoring this is for you"
+      team-b-app-b:
+        - triggers:
+            - on_prometheus_alert:
+                namespace_prefix: "app-b"
+          actions:
+            - logs_enricher: {}
 
 Then run a Helm upgrade by passing the new file using the ``-f`` flag.
 
-.. code-block:: yaml
+.. code-block:: bash
 
-    helm upgrade --install robusta -f generated_values.yaml -f app_a_playbooks.yaml
+    helm upgrade --install robusta robusta/robusta -f generated_values.yaml -f app_a_playbooks.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 Global Configuration
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -340,10 +342,9 @@ For example, instead of repeating ``grafana_api_key`` and ``grafana_url``:
 
 .. code-block:: yaml
 
-   globalConfig:
-     cluster_name: "my-staging-cluster"
-     grafana_api_key: "grafana_key_goes_here"
-     grafana_url: http://grafana.namespace.svc
+    globalConfig:
+      grafana_api_key: "grafana_key_goes_here"
+      grafana_url: http://grafana.namespace.svc
 
     customPlaybooks:
     - triggers:

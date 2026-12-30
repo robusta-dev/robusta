@@ -118,6 +118,7 @@ Applying the Configuration
 
     helm upgrade robusta robusta/robusta \
       --values generated_values.yaml \
+      --set clusterName=<YOUR_CLUSTER_NAME> \
       --namespace robusta
 
 Automatic Configuration with Holmes AI

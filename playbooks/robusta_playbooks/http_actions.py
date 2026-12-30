@@ -35,7 +35,7 @@ def http_get(event: ExecutionBaseEvent, action_params: HTTP_GET):
     """
     function_name = "HttpGet"
 
-    # https://docs.robusta.dev/master/extending/actions/findings-api.html
+    # https://docs.robusta.dev/master/playbook-reference/actions/develop-actions/findings-api.html
 
     finding = Finding(
         title=f"{action_params.url} status check",
@@ -104,7 +104,7 @@ def http_post(event: ExecutionBaseEvent, action_params: HTTP_POST):
     """
     function_name = "HttpPost"
 
-    # https://docs.robusta.dev/master/extending/actions/findings-api.html
+    # https://docs.robusta.dev/master/playbook-reference/actions/develop-actions/findings-api.html
 
     finding = Finding(
         title=f"{action_params.url} status check",
@@ -174,7 +174,7 @@ def http_put(event: ExecutionBaseEvent, action_params: HTTP_PUT):
     """
     function_name = "HttpPut"
 
-    # https://docs.robusta.dev/master/extending/actions/findings-api.html
+    # https://docs.robusta.dev/master/playbook-reference/actions/develop-actions/findings-api.html
 
     finding = Finding(
         title=f"{action_params.url} status check",

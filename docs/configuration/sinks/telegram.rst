@@ -61,6 +61,6 @@ Save the file and run
 .. code-block:: bash
    :name: cb-add-telegram-sink
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 You should now get playbooks results in Telegram!

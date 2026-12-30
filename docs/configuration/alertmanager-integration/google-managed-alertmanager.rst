@@ -7,7 +7,7 @@ This guide shows how to forward alerts from Google Managed Prometheus (GMP) mana
 
 .. note::
 
-   Every alert must carry a ``cluster_name`` label. Set it to the Robusta ``cluster_name`` configured for the target cluster, or use ``external`` when the alerts do not belong to a specific runner.
+   Every alert must carry a ``cluster_name`` label. Set it to the ``clusterName`` Helm value of the target cluster's Robusta installation, or use ``external`` when the alerts do not belong to a specific runner.
 
    For configuring metric querying from Google Managed Prometheus, see :doc:`/configuration/metric-providers-google`. For other Alertmanager integrations, see :doc:`outofcluster-prometheus` or :doc:`alert-manager`.
 
@@ -63,7 +63,7 @@ Use an ``OperatorConfig`` to add external labels to both collection and rule eva
      namespace: gmp-public
    collection:
      externalLabels:
-       cluster_name: gmp-demo-cluster   # Match your Robusta cluster_name, or use "external"
+       cluster_name: gmp-demo-cluster   # Match your clusterName Helm value, or use "external"
        location: us-central1-c
        project_id: my-gcp-project
    rules:

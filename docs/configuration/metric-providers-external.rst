@@ -104,7 +104,7 @@ When using a centralized Prometheus for multiple clusters:
 
 .. note::
 
-    When using external Prometheus with multiple clusters, ensure all alerts contain a label named ``cluster_name`` or ``cluster``, matching the :ref:`cluster_name defined in Robusta's configuration <Global Config>`. This is necessary to identify which robusta-runner should receive alerts.
+    When using external Prometheus with multiple clusters, ensure all alerts contain a label named ``cluster_name`` or ``cluster``, matching the ``clusterName`` Helm value of the cluster's Robusta installation. This is necessary to identify which robusta-runner should receive alerts.
 
 SSL/TLS Configuration
 ---------------------
