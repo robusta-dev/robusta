@@ -198,6 +198,7 @@ docs = [
 ]
 
 [tool.uv]
+# The uv image tag in Dockerfile and the uv-pre-commit rev in .pre-commit-config.yaml are the floor of this; move them together
 required-version = ">=0.14.0"
 # Resolve only versions released at least 7 days ago
 exclude-newer = "7 days"
