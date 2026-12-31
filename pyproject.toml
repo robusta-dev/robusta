@@ -226,10 +226,7 @@ sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = 
 include = ["src/robusta"]
 
 [tool.hatch.build.targets.wheel]
-include = ["src/robusta"]
-
-[tool.hatch.build.targets.wheel.sources]
-"src/robusta" = "robusta"
+packages = ["src/robusta"]
 
 [build-system]
 requires = ["hatchling"]

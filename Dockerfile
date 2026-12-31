@@ -21,7 +21,8 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
 
 # The system Python's pip, setuptools and wheel, at the versions in uv.lock. The playbooks are copied first
 # since uv reads their metadata to check the lock.
@@ -133,11 +134,6 @@ COPY --from=builder /etc/robusta/playbooks/defaults /etc/robusta/playbooks/defau
 COPY --from=builder /app /app
 # remove duplicated /app/venv - already copied to /venv - and the playbooks sources, installed into it
 RUN rm -rf /app/venv /app/playbooks
-
-# Remove vendored wheel 0.45.1 from setuptools in venv (CVE-2026-24049)
-# and virtualenv's embedded wheel 0.45.1 seed, which it only uses for Python 3.8 environments
-RUN rm -rf /venv/lib/python3.11/site-packages/setuptools/_vendor/wheel* \
-    /venv/lib/python3.11/site-packages/virtualenv/seed/wheels/embed/wheel-0.45.1-py3-none-any.whl
 
 # Set up kubectl
 COPY --from=builder /usr/local/bin/kubectl /usr/bin/kubectl
