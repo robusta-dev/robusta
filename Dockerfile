@@ -12,9 +12,7 @@ WORKDIR /app
 
 ENV ENV_TYPE=DEV
 
-# Create the virtual environment without pip; the ENV lines below put it on PATH. uv sync installs pip into it, at the version in uv.lock.
-RUN python -m venv --without-pip /app/venv
-
+# The ENV lines below put the project environment on PATH. uv sync creates it and installs pip into it, at the version in uv.lock.
 ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
@@ -24,20 +22,22 @@ ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
 
-# The system Python's pip, setuptools and wheel, at the versions in uv.lock. The playbooks are copied first
-# since uv reads their metadata to check the lock.
+# The dependency layers take only these two files, so that a source or playbook change keeps them cached.
+# --frozen installs from uv.lock as it is; the last uv sync checks it against the projects.
 COPY pyproject.toml uv.lock /app/
-COPY playbooks/ /app/playbooks
-RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --locked --only-group system-python --inexact
+# The system Python's pip, setuptools and wheel, at the versions in uv.lock
+RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --frozen --only-group system-python --inexact
 
-# Install project dependencies and the builtin playbooks from uv.lock
-RUN uv sync --locked --no-install-project --no-dev --group runner --extra all --no-editable-package robusta-playbooks
+# Install project dependencies from uv.lock, without the project and the builtin playbooks
+RUN uv sync --frozen --no-install-local --no-dev --group runner --extra all
 
-# Copy project source code
+# Copy project and builtin playbooks source code
 COPY src/ /app/src
+COPY playbooks/ /app/playbooks
 RUN uv sync --locked --no-dev --group runner --extra all --no-editable-package robusta-playbooks
 
-# uv compiles no bytecode on install, and the read-only root filesystem of runner.hardenedFs cannot keep it at run time
+# uv compiles no bytecode on install, and the read-only root filesystem of runner.hardenedFs cannot keep it at run time.
+# Only the builtin playbooks are compiled: compiling every dependency too adds well over 100 MB to the image.
 RUN python -m compileall -q /app/venv/lib/python3.11/site-packages/robusta_playbooks
 
 # The runner reads the builtin playbooks' package name from here; the code runs from the copy uv installed

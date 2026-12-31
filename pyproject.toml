@@ -62,10 +62,10 @@ dependencies = [
     "apprise==1.6.0",
     "rocketchat-api>=1.30.0,<2",
     "pydash==8.0.0",
-    # The following are added to speed up dependency resolution
+    "requests>=2.33.0,<3",
+    # The SES mail sender imports boto3 and botocore
     "botocore>=1.42.19,<2",
     "boto3>=1.42.19,<2",
-    "requests>=2.33.0,<3",
     # Bump to fix a certifi CVE (GHSA-6q48-6c7w-9gw2); date-versioned, so use >= rather than caret
     "certifi>=2026.10.18",
     "regex==2024.5.15",
