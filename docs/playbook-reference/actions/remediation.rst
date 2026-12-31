@@ -18,6 +18,8 @@ Robusta includes actions that modify Kubernetes resources in your cluster. Most 
 
 .. robusta-action:: playbooks.robusta_playbooks.autoscaler.alert_on_hpa_reached_limit on_horizontalpodautoscaler_update
 
+.. robusta-action:: playbooks.robusta_playbooks.aws_node_group_actions.eks_scale_node_group on_prometheus_alert
+
 .. warning::
 
     ``rollout_restart`` is deprecated and no longer supported. It logs an error and returns an error without restarting the workload.
