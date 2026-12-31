@@ -11,6 +11,10 @@ repos:
     rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a  # frozen: 0.14.0
     hooks:
       - id: uv-lock
+      - id: uv-lock
+        name: uv-lock (tests/robusta-cli)
+        args: [--project, tests/robusta-cli]
+        files: ^tests/robusta-cli/(pyproject\.toml|uv\.lock)$
 
   # - repo: https://github.com/ambv/black
   #   rev: 22.3.0

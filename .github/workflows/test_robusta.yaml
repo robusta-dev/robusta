@@ -45,15 +45,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.11"
+          resolution-strategy: lowest # the oldest uv that required-version allows
 
       # install robusta so that we can run tests on it
       - name: Install Robusta
         run: |
           # ci-tests holds the test tools and a tabulate build that wraps column widths
           uv sync --locked --no-dev --group ci-tests --extra all
-          # robusta-cli is a separate project, needed for gen-config. It pins pydantic v1, so it gets its
-          # own environment. Tests only run it as a command.
-          UV_PROJECT_ENVIRONMENT=/tmp/robusta-cli uv sync --locked --only-group robusta-cli
+          # robusta-cli is needed for gen-config. It pins versions that can't go with the runner's (pydantic v1),
+          # so it has its own project and lock. Tests only run it as a command.
+          UV_PROJECT_ENVIRONMENT=/tmp/robusta-cli uv sync --locked --project tests/robusta-cli
           echo /tmp/robusta-cli/bin >> $GITHUB_PATH
           # Added last, so that python and pytest come from the project's environment
           echo "$PWD/.venv/bin" >> $GITHUB_PATH

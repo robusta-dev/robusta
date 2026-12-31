@@ -21,8 +21,7 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
-    UV_LINK_MODE=copy \
-    UV_COMPILE_BYTECODE=1
+    UV_LINK_MODE=copy
 
 # The system Python's pip, setuptools and wheel, at the versions in uv.lock. The playbooks are copied first
 # since uv reads their metadata to check the lock.
@@ -48,8 +47,8 @@ RUN find /app/venv/lib/python*/site-packages/kubernetes/client/rest.py -type f -
 RUN echo ">>> don't deep-copy configuration for local_vars_configuration in models"
 COPY scripts/client_configuration_get_default_patch.diff /app/client_configuration_get_default_patch.diff
 RUN patch "/app/venv/lib/python3.11/site-packages/kubernetes/client/configuration.py" "/app/client_configuration_get_default_patch.diff"
-RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration.get_default_copy()/local_vars_configuration = Configuration.get_default()/g'
-RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration()/local_vars_configuration = Configuration.get_default()/g'
+RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -name '*.py' -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration.get_default_copy()/local_vars_configuration = Configuration.get_default()/g'
+RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -name '*.py' -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration()/local_vars_configuration = Configuration.get_default()/g'
 
 # kubectl: CVE-patched static binary (see scripts/build_go_binaries.sh).
 # dpkg picks the target arch without BuildKit's TARGETARCH.

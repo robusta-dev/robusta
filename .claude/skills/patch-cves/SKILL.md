@@ -62,6 +62,8 @@ CVE-YYYY-YYYYY (High): Package Y - affects >=2.0.0,<2.1.0
 
 uv skips versions released less than 7 days ago. To take a CVE fix sooner, follow the comment under `[tool.uv.exclude-newer-package]` in `pyproject.toml`. To move every dependency to the newest version the wait allows, run `uv lock --upgrade`.
 
+The tests' `robusta` command has its own lock in `tests/robusta-cli`: run `uv` there with `--project tests/robusta-cli`.
+
 Two main strategies:
 
 **Strategy A: Direct Upgrade (Preferred)**

@@ -1,0 +1,16 @@
+# The robusta command the tests run. It pins versions that can't go with the runner's, so it has its own lock:
+#   uv sync --locked --project tests/robusta-cli
+[project]
+name = "robusta-cli-env"
+version = "0.0.0"
+requires-python = ">=3.11, <3.12"
+dependencies = ["robusta-cli"]
+
+[tool.uv]
+package = false
+required-version = ">=0.14.0"
+# Resolve only versions released at least 7 days ago
+exclude-newer = "7 days"
+
+[tool.uv.sources]
+robusta-cli = { git = "https://github.com/robusta-dev/robusta-cli.git", rev = "d7689a9270e5996513cfa56a0f9ad8d491493a13" }
