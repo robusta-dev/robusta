@@ -105,7 +105,7 @@ dependencies = [
     "prometheus-api-client>=0.7.0,<0.8",
     "supabase==2.28.1",
     "sentry-sdk[flask]>=2.13.0,<3",
-    # A playbook repository with build_isolation: true is installed with pip --no-build-isolation, so its build
+    # The build_isolation setting of a playbook repository can install it with pip --no-build-isolation, so its build
     # backend has to be here: setuptools, listed above, or poetry-core, which the documented playbook template uses
     "poetry-core==1.1.0a7",
 ]
@@ -208,7 +208,7 @@ conflicts = [
 # each dated to the first whole second after the upload of that release's last file, with the reason (the CVE) in a
 # comment on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # CVE-2021-29510, CVE-2026-44431, CVE-2026-44432: 0.2.13 raises its minimum pydantic and urllib3
+prometrix = "2026-12-30T08:55:14Z"  # 0.2.13 raises its pydantic and urllib3 floors for CVE-2021-29510 and CVE-2026-44431/44432; ours are higher already, so this only lets the ==0.2.13 pin resolve
 
 [tool.uv.sources]
 robusta-playbooks = { path = "playbooks", editable = true }
