@@ -24,7 +24,7 @@ jobs:
           python-version: "3.11"
       - name: Check the wait on new package versions
         run: python scripts/prune_exceptions.py --check
-      - name: Check the compiled requirements files against the wait
+      - name: Check uv.lock and the docs requirements against the wait
         run: make check-pins PINNED_UV=uv
       - run: uv lock --check
 
