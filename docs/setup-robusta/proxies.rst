@@ -237,7 +237,7 @@ Connections to review. Inbound rows apply to both levels, outbound rows to the s
      - Other pods in the Robusta namespace, such as your own Alertmanager or webhook sender
      - ``extraIngress`` with a ``podSelector`` on port 5000 (example below)
    * - Inbound
-     - ``kubectl port-forward`` and ``robusta playbooks trigger``
+     - ``kubectl port-forward``
      - Allowed by most network plugins, as the connection comes from the node
    * - Inbound
      - Alertmanager or Prometheus in another namespace, set in ``globalConfig`` with its ``.svc`` address
@@ -326,7 +326,7 @@ For a self-hosted Robusta platform installed in the ``robusta-platform`` namespa
 .. note::
    Alerts are sent to the runner Service on port 80, which forwards to pod port 5000. NetworkPolicies match the pod port, so always use 5000 in ``extraIngress``.
 
-To verify, check that ``kubectl logs deployment/robusta-runner`` shows no connection errors, then send a test alert with ``robusta demo-alert``.
+To verify, check that ``kubectl logs deployment/robusta-runner`` shows no connection errors, then :doc:`send a test alert </configuration/alertmanager-integration/alert-manager>`.
 
 Copying Images to a Private Image Registry
 ------------------------------------------

@@ -66,11 +66,7 @@ Apply this file as a secret to your cluster using the following command:
 Verify it Works
 ------------------------------
 
-Run this command to send a dummy alert to the GMP AlertManager in your cluster:
-
-.. code-block:: yaml
-
-   robusta demo-alert --alertmanager-url='http://alertmanager.gmp-system.svc.cluster.local:9093
+Send a test alert to the GMP AlertManager in your cluster, as shown in the **AlertManager API** tab of :ref:`Verify it Works <send-alertmanager-test-alert>`. Its Service is ``alertmanager`` in the ``gmp-system`` namespace.
 
 You know it works if you receive an alert from Robusta.
 

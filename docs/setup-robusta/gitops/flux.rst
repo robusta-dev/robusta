@@ -6,7 +6,7 @@ This tutorial installs Robusta with `Flux <https://fluxcd.io/>`_ using Flux `Hel
 Prerequisites
 ---------------------
 * A Kubernetes cluster with Flux installed.
-* A ``generated_values.yaml`` file. Follow the :ref:`Generate a Config` tutorial to generate this.
+* A ``generated_values.yaml`` file. The :ref:`install wizard <install>` generates this.
 
 .. include:: ../_questions.rst
 
