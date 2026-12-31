@@ -1,13 +1,18 @@
+[tool.black]
+line-length = 120
+target-version = ['py37']
+
+[tool.isort]
+line_length = 120
+multi_line_output = 3
+include_trailing_comma = true
+
 [project]
 name = "robusta-api"
 version = "0.0.0"
 description = ""
 authors = [{ name = "Arik Alon", email = "arikalon1@users.noreply.github.com" }]
 requires-python = ">=3.11, <3.12"
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-]
 dependencies = [
     # The docs build takes a release below 82, the system-python group holds the runner at 83
     "setuptools>=81.0.0,<84",
@@ -100,6 +105,8 @@ dependencies = [
     "prometheus-api-client>=0.7.0,<0.8",
     "supabase==2.28.1",
     "sentry-sdk[flask]>=2.13.0,<3",
+    # A playbook repository with build_isolation: true is installed with pip --no-build-isolation, so its build
+    # backend has to be here: setuptools, listed above, or poetry-core, which the documented playbook template uses
     "poetry-core==1.1.0a7",
 ]
 
@@ -165,6 +172,8 @@ tests = [
     "freezegun>=1.4.0,<2",
     "responses>=0.25.7,<0.26",
 ]
+# uv syncs dev by default. It is tests under another name because ci-tests, which takes tabulate from another
+# source, conflicts with it, and a group can't conflict with a group it includes
 dev = [{ include-group = "tests" }]
 # What CI runs the tests with: a tabulate build that wraps column widths, on top of the test tools
 ci-tests = [
@@ -219,24 +228,12 @@ tabulate = { git = "https://github.com/astanin/python-tabulate.git", rev = "b2c2
 sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
 sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
 
-[tool.hatch.build.targets.sdist]
-include = ["src/robusta"]
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/robusta"]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
-
-[tool.black]
-line-length = 120
-target-version = ['py37']
-
-[tool.isort]
-line_length = 120
-multi_line_output = 3
-include_trailing_comma = true
 
 [tool.pytest.ini_options]
 filterwarnings = [
