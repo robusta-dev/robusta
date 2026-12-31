@@ -7,20 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  check:
-    name: Pre-commit checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      # Not .python-version: setup-python has no 3.11.11 build for the Ubuntu 26.04 runners
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: "3.11"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: "3.11"
-      - run: uv lock --check
-
   # The release packages the committed helm/robusta/charts/ as-is, so a
   # dependency bumped in Chart.yaml ships only if Chart.lock and the vendored
   # subchart were regenerated with it.
@@ -41,14 +27,9 @@ jobs:
             || { echo "::error::Run 'helm dependency update helm/robusta' and commit the result"; exit 1; }
 
   run_tests:
-    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: 3.11
       # The Ubuntu 26.04 runners ship Helm 4, whose `helm template` output no longer matches tests/helm_golden
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:

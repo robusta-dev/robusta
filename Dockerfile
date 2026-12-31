@@ -134,10 +134,6 @@ COPY --from=builder /app /app
 # remove duplicated /app/venv - already copied to /venv - and the playbooks sources, installed into it
 RUN rm -rf /app/venv /app/playbooks
 
-# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
-# Patching CVE-2026-23949 (High): jaraco.context path traversal vulnerability (vendored in setuptools)
-RUN rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
-
 # Remove vendored wheel 0.45.1 from setuptools in venv (CVE-2026-24049)
 # and virtualenv's embedded wheel 0.45.1 seed, which it only uses for Python 3.8 environments
 RUN rm -rf /venv/lib/python3.11/site-packages/setuptools/_vendor/wheel* \

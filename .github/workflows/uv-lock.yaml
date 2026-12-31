@@ -1,7 +1,7 @@
 name: uv lock
 
-# Checks uv.lock against the wait on new package versions. The weekly run, from master, removes
-# exceptions to the wait that are no longer needed.
+# Checks uv.lock against the wait on new package versions. The weekly run, from master, pushes a branch
+# without the exceptions to the wait that are no longer needed, and links it from an issue.
 on:
   pull_request:
   push:
