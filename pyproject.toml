@@ -205,7 +205,7 @@ conflicts = [
 ]
 
 # To take a CVE fix sooner, add a line below for the package, and for every dependency of it that is also too new,
-# dated to the first whole second after the upload of the fixed release's last file, with the reason (the CVE) in a
+# each dated to the first whole second after the upload of that release's last file, with the reason (the CVE) in a
 # comment on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
 prometrix = "2026-12-30T08:55:14Z"  # CVE-2021-29510, CVE-2026-44431, CVE-2026-44432: 0.2.13 raises its minimum pydantic and urllib3

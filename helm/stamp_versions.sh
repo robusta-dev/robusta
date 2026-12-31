@@ -13,6 +13,4 @@ RUNNER_VERSION="${2:?runner version required}"
 cd "$(git rev-parse --show-toplevel)"
 
 sed -i "s/0.0.0/$RUNNER_VERSION/g" src/robusta/_version.py helm/robusta/Chart.yaml helm/robusta/values.yaml
-# Older tags also hold the version in pyproject.toml
-sed -i "s/version = \"0.0.0\"/version = \"$RUNNER_VERSION\"/g" pyproject.toml
 sed -i "s/0.0.1/$CHART_VERSION/g" helm/robusta/Chart.yaml

@@ -44,7 +44,6 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: "3.11"
           activate-environment: true # python and pytest come from the project's environment
           resolution-strategy: lowest # the oldest uv that required-version allows
 
