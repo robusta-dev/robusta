@@ -196,7 +196,7 @@ docs = [
 ]
 
 [tool.uv]
-# The uv image tag in Dockerfile and the uv-pre-commit rev in .pre-commit-config.yaml are the floor of this; move them together
+# The uv image in Dockerfile (tag and digest) and the uv-pre-commit rev in .pre-commit-config.yaml are the floor of this; move them together
 required-version = ">=0.14.0"
 # Resolve only versions released at least 7 days ago
 exclude-newer = "7 days"
@@ -208,7 +208,7 @@ conflicts = [
 # dated to the first whole second after the upload of the fixed release's last file, with the reason (the CVE) in a
 # comment on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # the default branch already ships 0.2.13
+prometrix = "2026-12-30T08:55:14Z"  # CVE-2021-29510, CVE-2026-44431, CVE-2026-44432: 0.2.13 raises its minimum pydantic and urllib3
 
 [tool.uv.sources]
 robusta-playbooks = { path = "playbooks", editable = true }

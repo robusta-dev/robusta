@@ -17,7 +17,7 @@ ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 # The floor of required-version in pyproject.toml; move the two together
-COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
@@ -35,10 +35,6 @@ RUN uv sync --frozen --no-install-local --no-dev --group runner --extra all
 COPY src/ /app/src
 COPY playbooks/ /app/playbooks
 RUN uv sync --locked --no-dev --group runner --extra all --no-editable-package robusta-playbooks
-
-# uv compiles no bytecode on install, and the read-only root filesystem of runner.hardenedFs cannot keep it at run time.
-# Only the builtin playbooks are compiled: compiling every dependency too adds well over 100 MB to the image.
-RUN python -m compileall -q /app/venv/lib/python3.11/site-packages/robusta_playbooks
 
 # The runner reads the builtin playbooks' package name from here; the code runs from the copy uv installed
 COPY playbooks/ /etc/robusta/playbooks/defaults
