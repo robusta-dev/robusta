@@ -207,13 +207,11 @@ conflicts = [
     [{ group = "ci-tests" }, { group = "runner" }],
 ]
 
+# To take a CVE fix sooner, add a line below for the package, and for every dependency of it that is also too new,
+# dated to the first whole second after the upload of the fixed release's last file, with a comment naming the
+# CVE on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
-# To take a CVE fix sooner, add a line for the package, and for every dependency of it that is also too new,
-# dated to the first whole second after the upload of the fixed release's last file, with a comment naming
-# the CVE, then run: uv lock --upgrade-package <package>
-
-# The default branch already ships prometrix 0.2.13, which is newer than the wait
-prometrix = "2026-12-30T08:55:14Z"
+prometrix = "2026-12-30T08:55:14Z"  # the default branch already ships 0.2.13
 
 [tool.uv.sources]
 robusta-playbooks = { path = "playbooks", editable = true }

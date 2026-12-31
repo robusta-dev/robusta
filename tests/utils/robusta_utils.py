@@ -84,7 +84,7 @@ class RobustaController:
     def _run_cmd(cmd) -> str:
         env = os.environ.copy()
 
-        # in windows we need to set shell=True or else PATH is ignored and subprocess.run can't find robusta
+        # in windows we need to set shell=True or else PATH is ignored and subprocess.run can't find the command
         shell = False
         if os.name == "nt":
             shell = True

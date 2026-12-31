@@ -52,11 +52,7 @@ jobs:
         run: |
           # ci-tests adds a tabulate build that wraps column widths to the test tools
           uv sync --locked --group ci-tests --extra all
-          # robusta-cli is needed for gen-config. It pins versions that can't go with the runner's (pydantic v1),
-          # so it has its own project and lock. Tests only run it as a command.
-          UV_PROJECT_ENVIRONMENT=/tmp/robusta-cli uv sync --locked --project tests/robusta-cli
-          echo /tmp/robusta-cli/bin >> $GITHUB_PATH
-          # Added last, so that python and pytest come from the project's environment
+          # So that python and pytest come from the project's environment
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
       # build robusta docker images for tests which run in-cluster on KIND
