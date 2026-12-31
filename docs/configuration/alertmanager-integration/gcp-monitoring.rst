@@ -7,7 +7,7 @@ GCP Cloud Monitoring Integration with Robusta
     This feature is available with the Robusta SaaS platform and self-hosted commercial plans. It is not available in the open-source version.
 
 .. note::
-    Every alert must carry a ``cluster`` or ``cluster_name`` label. Set it to the Robusta ``cluster_name`` configured for the target cluster, or use ``external`` when the alerts do not belong to a specific runner.
+    Every alert must carry a ``cluster`` or ``cluster_name`` label. Set it to the ``clusterName`` Helm value of the target cluster's Robusta installation, or use ``external`` when the alerts do not belong to a specific runner.
 
 This guide explains how to forward **GCP Cloud Monitoring alerts** to Robusta via a managed notification channel webhook.
 

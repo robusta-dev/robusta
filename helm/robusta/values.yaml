@@ -51,7 +51,7 @@ enableHolmesGPT: false
 holmes:
   sentryDSN: "https://aa95c183188a6ddf134ebfffe85fd108@o4510692373299200.ingest.de.sentry.io/4510707946094672"
 
-# see https://docs.robusta.dev/master/user-guide/configuration.html#global-config and https://docs.robusta.dev/master/configuration/additional-settings.html#global-config
+# see https://docs.robusta.dev/master/playbook-reference/index.html#global-configuration
 globalConfig:
   check_prometheus_flags: true
   grafana_url: ""
@@ -68,7 +68,7 @@ globalConfig:
   # Custom labels to add to PrometheusRule metadata for alert selection
   prometheus_rule_custom_labels: {}
 
-# see https://docs.robusta.dev/master/user-guide/configuration/additional-settings.html#relabel-prometheus-alerts
+# see https://docs.robusta.dev/master/configuration/alertmanager-integration/customize-labels-priorities.html#relabel-prometheus-alerts
 alertRelabel: []
 
 # Command actions: actions that run commands or start jobs in your cluster, or send HTTP requests. They run only from
@@ -190,7 +190,7 @@ priorityBuiltinPlaybooks:
 # custom user playbooks
 customPlaybooks: []
 
-# load custom playbooks by name, which allows overriding them when using multiple Helm values files - learn more https://docs.robusta.dev/master/playbook-reference/defining-playbooks/playbook-basics.html#organizing-playbooks
+# load custom playbooks by name, which allows overriding them when using multiple Helm values files - learn more https://docs.robusta.dev/master/playbook-reference/index.html#organizing-playbooks
 namedCustomPlaybooks: {}
 
 
@@ -610,7 +610,7 @@ kubewatch:
   # Used with namespace-scoped runner installs - see docs: "RBAC: Namespace-Scoped Runner".
   enabled: true
   image: ~ # image can be used to override image.registry/imageName
-  imageName: kubewatch:v4.0.0
+  imageName: kubewatch:v4.0.1
   imagePullPolicy: IfNotPresent
   revisionHistoryLimit: 10
   pprof: True

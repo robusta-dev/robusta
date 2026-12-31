@@ -6,6 +6,9 @@ requires-python = "==3.11.*"
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
+[options.exclude-newer-package]
+prometrix = "2026-12-30T08:55:13Z"
+
 [[package]]
 name = "absolufy-imports"
 version = "0.3.1"
@@ -1057,7 +1060,7 @@ wheels = [
 
 [[package]]
 name = "prometrix"
-version = "0.2.12"
+version = "0.2.13"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -1069,10 +1072,7 @@ dependencies = [
     { name = "urllib3" },
     { name = "zipp" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/e3/9501f37f8fb8d1d96ba97840a1aff67130ff61de2d41c3c25e7fa0bd61ed/prometrix-0.2.12.tar.gz", hash = "sha256:7f661a86c98a1312180522c0583566ca37f0e87c97d1de67818a90e431e622e2", size = 12413, upload-time = "2026-04-07T09:48:27.326Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/2f/19/731364c346ae6a6f97f071245706e20fa582e4e1aafce9e70ba587cd9103/prometrix-0.2.12-py3-none-any.whl", hash = "sha256:234ca13fc3fc9438dc31ba44d9d5ab65ccf465906c6fc69bc16531a007b21291", size = 13603, upload-time = "2026-04-07T09:48:26.234Z" },
-]
+sdist = { url = "https://files.pythonhosted.org/packages/27/4f/0bd5fb3873ed3c28f9dab1a0fa04d53e3f6876460243233b8abd67bf3f4f/prometrix-0.2.13.tar.gz", hash = "sha256:d60a3a5a81e3c4bc5b4725f4e7739eda1e9b5bd6f644dc1a2c8a6a262b590acd", size = 12205, upload-time = "2026-12-30T08:55:12.115Z" }
 
 [[package]]
 name = "propcache"
@@ -1689,7 +1689,7 @@ requires-dist = [
     { name = "poetry-core", marker = "extra == 'all'", specifier = "==1.1.0a7" },
     { name = "prometheus-api-client", marker = "extra == 'all'", specifier = ">=0.7.0,<0.8" },
     { name = "prometheus-client", specifier = ">=0.12.0,<0.13" },
-    { name = "prometrix", specifier = "==0.2.12" },
+    { name = "prometrix", specifier = "==0.2.13" },
     { name = "pyasn1", specifier = ">=0.6.5" },
     { name = "pydantic", specifier = ">=2.11.7,<3" },
     { name = "pydash", specifier = "==8.0.0" },

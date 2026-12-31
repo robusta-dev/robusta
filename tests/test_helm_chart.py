@@ -511,6 +511,32 @@ def test_command_actions_value_reaches_the_runner_config():
     assert enabled["command_actions"] == ["http_post", "http_get"]
 
 
+CUSTOM_PLAYBOOK = ["--set", "customPlaybooks[0].name=base"]
+NAMED_PLAYBOOKS = [
+    "--set",
+    "namedCustomPlaybooks.team-a[0].name=team-a",
+    "--set",
+    "namedCustomPlaybooks.team-b[0].name=team-b",
+    # A later values file drops a named entry by setting it to null.
+    "--set-json",
+    "namedCustomPlaybooks.team-c=null",
+]
+
+
+@pytest.mark.parametrize(
+    "values, names",
+    [
+        (CUSTOM_PLAYBOOK, ["base"]),
+        (NAMED_PLAYBOOKS, ["team-a", "team-b"]),
+        (CUSTOM_PLAYBOOK + NAMED_PLAYBOOKS, ["base", "team-a", "team-b"]),
+    ],
+)
+def test_custom_and_named_playbooks_reach_the_runner_config(values, names):
+    default_names = playbook_names()
+    playbooks = [p.get("name") for p in runner_config(values)["active_playbooks"]]
+    assert [name for name in playbooks if name not in default_names] == names
+
+
 def test_openshift_scc_rendering():
     retired_values = "openshift.createPrivilegedScc=true,openshift.privilegedSccName=privileged"
     docs = render_full_chart(["--set", f"openshift.enabled=true,openshift.createScc=true,{retired_values}"])

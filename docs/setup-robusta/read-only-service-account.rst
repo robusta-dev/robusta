@@ -297,6 +297,7 @@ Then install or upgrade Robusta with this values file:
     helm upgrade --install robusta robusta/robusta \
       -f generated_values.yaml \
       -f read-only-values.yaml \
+      --set clusterName=<YOUR_CLUSTER_NAME> \
       -n robusta-system --create-namespace
 
 Verifying Read-Only Permissions

@@ -67,7 +67,7 @@ Save the file and apply the configuration:
 .. code-block:: bash
    :name: cb-add-opsgenie-sink
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 **Example Output:**
 

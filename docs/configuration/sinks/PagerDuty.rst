@@ -67,7 +67,7 @@ Save the file and run
 .. code-block:: bash
    :name: cb-add-pagerduty-sink-alerts
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 Example Output:
 
@@ -103,7 +103,7 @@ Save the file and run
 .. code-block:: bash
    :name: cb-add-pagerduty-sink-changes
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 
 To view the Changed Events, on PagerDuty's dashboard navigate to `Incidents` > `Recent Changes`

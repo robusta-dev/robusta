@@ -51,7 +51,7 @@ dependencies = [
     "reportlab>=5.0.0,<6",
     "attrs>=23.1.0,<24",
     # 0.2.12 drops its pillow<13 cap, needed for the Pillow 13 CVE fixes; requires prometheus-api-client >=0.7
-    "prometrix==0.2.12",
+    "prometrix==0.2.13",
     "hikaru-model-26>=1.1.1,<2",
     "apprise==1.6.0",
     "rocketchat-api>=1.30.0,<2",
@@ -182,6 +182,8 @@ exclude-newer = "7 days"
 # "<package>" = "<tomorrow in UTC, YYYY-MM-DD>T00:00:00Z"  # CVE-YYYY-NNNNN
 # then run: uvx uv@0.14.0 lock --upgrade-package <package>
 # make update-deps deletes each line whose date the wait above has passed.
+# Version 0.2.13 is the one that drops Poetry from prometrix
+prometrix = "2026-12-30T08:55:13Z"
 
 [tool.uv.sources]
 sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }

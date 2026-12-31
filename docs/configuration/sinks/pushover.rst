@@ -54,6 +54,6 @@ Save the file and run
 .. code-block:: bash
    :name: cb-add-pushover-sink
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 You should now get playbook results in Pushover!
