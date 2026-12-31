@@ -9,7 +9,7 @@ include_trailing_comma = true
 
 [project]
 name = "robusta-api"
-version = "0.0.0"
+dynamic = ["version"]
 description = ""
 authors = [{ name = "Arik Alon", email = "arikalon1@users.noreply.github.com" }]
 requires-python = ">=3.11, <3.12"
@@ -145,7 +145,7 @@ runner = [
     "matplotlib",
     "httmock",
 ]
-tests = [
+dev = [
     { include-group = "playbooks" },
     "pre-commit>=2.13.0,<3",
     # Pin to fix CVE-2025-71176 (pytest < 9.0.3)
@@ -172,14 +172,8 @@ tests = [
     "freezegun>=1.4.0,<2",
     "responses>=0.25.7,<0.26",
 ]
-# uv syncs dev by default. It is tests under another name because ci-tests, which takes tabulate from another
-# source, conflicts with it, and a group can't conflict with a group it includes
-dev = [{ include-group = "tests" }]
-# What CI runs the tests with: a tabulate build that wraps column widths, on top of the test tools
-ci-tests = [
-    { include-group = "tests" },
-    "tabulate",
-]
+# What CI adds for the tests: a tabulate build that wraps column widths
+ci-tests = ["tabulate"]
 # Installed only for the docs build: uv sync --locked --extra all --group docs
 docs = [
     # The docs extensions import pkg_resources, which setuptools 82 removed
@@ -209,8 +203,6 @@ required-version = ">=0.14.0"
 exclude-newer = "7 days"
 conflicts = [
     [{ group = "docs" }, { group = "system-python" }],
-    [{ group = "docs" }, { group = "runner" }],
-    [{ group = "ci-tests" }, { group = "dev" }],
     [{ group = "ci-tests" }, { group = "runner" }],
 ]
 
@@ -227,6 +219,9 @@ robusta-playbooks = { path = "playbooks", editable = true }
 tabulate = { git = "https://github.com/astanin/python-tabulate.git", rev = "b2c26bcb70e497f674b38aa7e29de12c0123708a", group = "ci-tests" }
 sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
 sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
+
+[tool.hatch.version]
+path = "src/robusta/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/robusta"]

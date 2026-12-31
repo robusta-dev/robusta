@@ -18,6 +18,7 @@ RUN python -m venv --without-pip /app/venv
 ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
+# The floor of required-version in pyproject.toml; move the two together
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
