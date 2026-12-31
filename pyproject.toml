@@ -172,8 +172,6 @@ dev = [
     "freezegun>=1.4.0,<2",
     "responses>=0.25.7,<0.26",
 ]
-# What CI adds for the tests: a tabulate build that wraps column widths
-ci-tests = ["tabulate"]
 # Installed only for the docs build: uv sync --locked --extra all --group docs
 docs = [
     # The docs extensions import pkg_resources, which setuptools 82 removed
@@ -204,18 +202,16 @@ required-version = ">=0.14.0"
 exclude-newer = "7 days"
 conflicts = [
     [{ group = "docs" }, { group = "system-python" }],
-    [{ group = "ci-tests" }, { group = "runner" }],
 ]
 
 # To take a CVE fix sooner, add a line below for the package, and for every dependency of it that is also too new,
-# dated to the first whole second after the upload of the fixed release's last file, with a comment naming the
-# CVE on the same line, then run: uv lock --upgrade-package <package>
+# dated to the first whole second after the upload of the fixed release's last file, with the reason (the CVE) in a
+# comment on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
 prometrix = "2026-12-30T08:55:14Z"  # the default branch already ships 0.2.13
 
 [tool.uv.sources]
 robusta-playbooks = { path = "playbooks", editable = true }
-tabulate = { git = "https://github.com/astanin/python-tabulate.git", rev = "b2c26bcb70e497f674b38aa7e29de12c0123708a", group = "ci-tests" }
 sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
 sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
 

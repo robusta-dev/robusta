@@ -2,25 +2,17 @@ version = 1
 revision = 5
 requires-python = "==3.11.*"
 resolution-markers = [
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra == 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra == 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra == 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
+    "sys_platform == 'win32' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-system-python'",
+    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-system-python'",
+    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-system-python'",
+    "extra == 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
+    "sys_platform == 'win32' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-system-python'",
+    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-system-python'",
+    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-system-python'",
 ]
 conflicts = [[
     { package = "robusta-api", group = "docs" },
     { package = "robusta-api", group = "system-python" },
-], [
-    { package = "robusta-api", group = "ci-tests" },
-    { package = "robusta-api", group = "runner" },
 ], [
     { package = "robusta-api", group = "docs" },
     { package = "robusta-api", group = "runner" },
@@ -822,7 +814,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "requests-oauthlib" },
-    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs' or (extra == 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-runner')" },
+    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs'" },
     { name = "setuptools", version = "83.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'group-11-robusta-api-docs' or extra == 'group-11-robusta-api-runner' or extra == 'group-11-robusta-api-system-python'" },
     { name = "six" },
     { name = "urllib3" },
@@ -1093,7 +1085,7 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
     { name = "python-dateutil" },
-    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs' or (extra == 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-runner')" },
+    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs'" },
     { name = "setuptools", version = "83.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'group-11-robusta-api-docs' or extra == 'group-11-robusta-api-runner' or extra == 'group-11-robusta-api-system-python'" },
     { name = "six" },
     { name = "tenacity" },
@@ -1778,12 +1770,11 @@ dependencies = [
     { name = "resvg-py" },
     { name = "rocketchat-api" },
     { name = "sentry-sdk", extra = ["flask"] },
-    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs' or (extra == 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-runner')" },
+    { name = "setuptools", version = "81.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'group-11-robusta-api-docs'" },
     { name = "setuptools", version = "83.0.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'group-11-robusta-api-docs' or extra == 'group-11-robusta-api-runner' or extra == 'group-11-robusta-api-system-python'" },
     { name = "slack-sdk" },
     { name = "supabase" },
-    { name = "tabulate", version = "0.8.10", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'group-11-robusta-api-ci-tests' or extra == 'group-11-robusta-api-runner' or (extra == 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-system-python')" },
-    { name = "tabulate", version = "0.8.10", source = { git = "https://github.com/astanin/python-tabulate.git?rev=b2c26bcb70e497f674b38aa7e29de12c0123708a#b2c26bcb70e497f674b38aa7e29de12c0123708a" }, marker = "extra == 'group-11-robusta-api-ci-tests' or extra == 'group-11-robusta-api-docs' and (extra == 'group-11-robusta-api-runner' or extra == 'group-11-robusta-api-system-python')" },
+    { name = "tabulate" },
     { name = "tenacity" },
     { name = "toml" },
     { name = "urllib3" },
@@ -1806,9 +1797,6 @@ all = [
 ]
 
 [package.dev-dependencies]
-ci-tests = [
-    { name = "tabulate", version = "0.8.10", source = { git = "https://github.com/astanin/python-tabulate.git?rev=b2c26bcb70e497f674b38aa7e29de12c0123708a#b2c26bcb70e497f674b38aa7e29de12c0123708a" } },
-]
 dev = [
     { name = "absolufy-imports" },
     { name = "black" },
@@ -1935,7 +1923,6 @@ requires-dist = [
 provides-extras = ["all"]
 
 [package.metadata.requires-dev]
-ci-tests = [{ name = "tabulate", git = "https://github.com/astanin/python-tabulate.git?rev=b2c26bcb70e497f674b38aa7e29de12c0123708a" }]
 dev = [
     { name = "absolufy-imports", specifier = ">=0.3.1,<0.4" },
     { name = "black", specifier = "==26.10.1" },
@@ -2117,16 +2104,9 @@ name = "setuptools"
 version = "83.0.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra == 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra == 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
+    "sys_platform == 'win32'",
+    "sys_platform == 'emscripten'",
+    "sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/34/26/f5d29e25ffdb535afef2d35cdb55b325298f96debd670da4c325e08d70f4/setuptools-83.0.0.tar.gz", hash = "sha256:025bccbbf0fa05b6192bc64ae1e7b16e001fd6d6d4d5de03c97b1c1ade523bef", size = 1154254, upload-time = "2026-07-04T15:31:22.699Z" }
 wheels = [
@@ -2456,26 +2436,10 @@ wheels = [
 name = "tabulate"
 version = "0.8.10"
 source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra == 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra == 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform == 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform == 'emscripten' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra == 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-    "extra != 'group-11-robusta-api-ci-tests' and extra != 'group-11-robusta-api-docs' and extra != 'group-11-robusta-api-runner' and extra != 'group-11-robusta-api-system-python'",
-]
 sdist = { url = "https://files.pythonhosted.org/packages/7a/53/afac341569b3fd558bf2b5428e925e2eb8753ad9627c1f9188104c6e0c4a/tabulate-0.8.10.tar.gz", hash = "sha256:6c57f3f3dd7ac2782770155f3adb2db0b1a269637e42f27599925e64b114f519", size = 60154, upload-time = "2022-06-21T16:26:42.76Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/4e/e5a13fdb3e6f81ce11893523ff289870c87c8f1f289a7369fb0e9840c3bb/tabulate-0.8.10-py3-none-any.whl", hash = "sha256:0ba055423dbaa164b9e456abe7920c5e8ed33fcc16f6d1b2f2d152c8e1e8b4fc", size = 29068, upload-time = "2022-06-21T16:26:37.943Z" },
 ]
-
-[[package]]
-name = "tabulate"
-version = "0.8.10"
-source = { git = "https://github.com/astanin/python-tabulate.git?rev=b2c26bcb70e497f674b38aa7e29de12c0123708a#b2c26bcb70e497f674b38aa7e29de12c0123708a" }
 
 [[package]]
 name = "tenacity"

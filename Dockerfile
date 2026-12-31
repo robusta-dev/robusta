@@ -37,7 +37,10 @@ RUN uv sync --locked --no-install-project --no-dev --group runner --extra all --
 COPY src/ /app/src
 RUN uv sync --locked --no-dev --group runner --extra all --no-editable-package robusta-playbooks
 
-# The runner loads the builtin playbooks' files from here
+# uv compiles no bytecode on install, and the read-only root filesystem of runner.hardenedFs cannot keep it at run time
+RUN python -m compileall -q /app/venv/lib/python3.11/site-packages/robusta_playbooks
+
+# The runner reads the builtin playbooks' package name from here; the code runs from the copy uv installed
 COPY playbooks/ /etc/robusta/playbooks/defaults
 
 # Fixes k8s library bug - see https://github.com/kubernetes-client/python/issues/1867#issuecomment-1353813412

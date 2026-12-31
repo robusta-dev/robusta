@@ -50,8 +50,7 @@ jobs:
       # install robusta so that we can run tests on it
       - name: Install Robusta
         run: |
-          # ci-tests adds a tabulate build that wraps column widths to the test tools
-          uv sync --locked --group ci-tests --extra all
+          uv sync --locked --extra all
           # So that python and pytest come from the project's environment
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
