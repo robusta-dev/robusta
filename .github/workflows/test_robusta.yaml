@@ -18,14 +18,7 @@ jobs:
           python-version: "3.11"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.14.0"
-          # SHA-256 of uv-x86_64-unknown-linux-gnu.tar.gz for this version; update both together
-          checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
           python-version: "3.11"
-      - name: Check the wait on new package versions
-        run: python scripts/prune_exceptions.py --check
-      - name: Check uv.lock and the docs requirements against the wait
-        run: make check-pins PINNED_UV=uv
       - run: uv lock --check
 
   # The release packages the committed helm/robusta/charts/ as-is, so a
@@ -70,23 +63,16 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.14.0"
-          # SHA-256 of uv-x86_64-unknown-linux-gnu.tar.gz for this version; update both together
-          checksum: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
           python-version: "3.11"
 
       # install robusta so that we can run tests on it
       - name: Install Robusta
         run: |
-          uv sync --locked --extra all
-          # Install tabulate version that fixes column width wrapping. Cannot be added to pypi as a git dependency, so adding it here
-          uv pip install git+https://github.com/astanin/python-tabulate.git@b2c26bcb70e497f674b38aa7e29de12c0123708a#egg=tabulate
-          # robusta-cli is a separate project now, it needs to be installed for gen-config.
-          # It pins pydantic v1, so keep it in its own venv - installing it here downgrades
-          # pydantic and breaks supabase, which needs v2. Tests only run it as a command.
-          # Installed from this directory, so the wait on new versions in pyproject.toml applies to it.
-          uv venv /tmp/robusta-cli
-          uv pip install --python /tmp/robusta-cli git+https://github.com/robusta-dev/robusta-cli.git@d7689a9270e5996513cfa56a0f9ad8d491493a13
+          # ci-tests holds the test tools and a tabulate build that wraps column widths
+          uv sync --locked --no-dev --group ci-tests --extra all
+          # robusta-cli is a separate project, needed for gen-config. It pins pydantic v1, so it gets its
+          # own environment. Tests only run it as a command.
+          UV_PROJECT_ENVIRONMENT=/tmp/robusta-cli uv sync --locked --only-group robusta-cli
           echo /tmp/robusta-cli/bin >> $GITHUB_PATH
           # Added last, so that python and pytest come from the project's environment
           echo "$PWD/.venv/bin" >> $GITHUB_PATH

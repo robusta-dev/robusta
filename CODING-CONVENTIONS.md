@@ -28,7 +28,7 @@ For instructions on using Flake8 and PyRight tools with PyCharm, see:
 
 Robusta uses [pre-commit](https://pre-commit.com/) to run Black, ISort, Flake8 and PyRight (and some other minor hooks) before each commit.
 
-To do so, install Robusta's dependencies with `uv sync --extra all` and then install the hook by running `uv run pre-commit install`
+To do so, install Robusta's dependencies with `uv sync --locked --extra all` and then install the hook by running `uv run --no-sync pre-commit install`
 
 ## Data classes
 

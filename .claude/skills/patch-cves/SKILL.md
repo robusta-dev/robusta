@@ -60,14 +60,14 @@ CVE-YYYY-YYYYY (High): Package Y - affects >=2.0.0,<2.1.0
 
 ### 3. Python Dependency Patches
 
-uv skips versions released less than 7 days ago. To take a CVE fix sooner, follow the comment under `[tool.uv.exclude-newer-package]` in `pyproject.toml`.
+uv skips versions released less than 7 days ago. To take a CVE fix sooner, follow the comment under `[tool.uv.exclude-newer-package]` in `pyproject.toml`. To move every dependency to the newest version the wait allows, run `uv lock --upgrade`.
 
 Two main strategies:
 
 **Strategy A: Direct Upgrade (Preferred)**
 - Check `uv.lock` for affected packages
 - Update `pyproject.toml` with patched version
-- Run `uvx uv@0.14.0 lock --upgrade-package package-name`
+- Run `uv lock --upgrade-package package-name`
 - Verify in `uv.lock` that lock file has updated to fixed version
 
 **Strategy B: Transitive Dependency Fix**

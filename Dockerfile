@@ -23,18 +23,21 @@ ENV UV_PROJECT_ENVIRONMENT=/app/venv \
     UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
 
-# Install project dependencies from uv.lock. --frozen, since a release stamps the version in pyproject.toml
-# after the lock file was written.
+# The system Python's pip, setuptools and wheel, at the versions in uv.lock. The playbooks are copied first
+# since uv reads their metadata to check the lock.
 COPY pyproject.toml uv.lock /app/
-RUN uv sync --frozen --no-install-project --no-dev --group runner --extra all
+COPY playbooks/ /app/playbooks
+RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --locked --only-group system-python --inexact
+
+# Install project dependencies and the builtin playbooks from uv.lock
+RUN uv sync --locked --no-install-project --no-dev --group runner --extra all --no-editable-package robusta-playbooks
 
 # Copy project source code
 COPY src/ /app/src
-RUN uv sync --frozen --no-dev --group runner --extra all
+RUN uv sync --locked --no-dev --group runner --extra all --no-editable-package robusta-playbooks
 
-# Install playbooks. Its dependencies are installed above, and it is built with the poetry-core installed above.
+# The runner loads the builtin playbooks' files from here
 COPY playbooks/ /etc/robusta/playbooks/defaults
-RUN uv pip install --no-deps --no-build-isolation /etc/robusta/playbooks/defaults
 
 # Fixes k8s library bug - see https://github.com/kubernetes-client/python/issues/1867#issuecomment-1353813412
 RUN find /app/venv/lib/python*/site-packages/kubernetes/client/rest.py -type f -exec sed -i 's:^\(.*logger.*\)$:#\1:' {} \;
@@ -119,22 +122,21 @@ RUN git config --global core.symlinks false
 
 # Temporary setuptools CVE fix untill python:3.12-slim image will be used.
 RUN rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-65.5.0-py3-none-any.whl
-RUN rm -rf /usr/local/lib/python3.11/site-packages/setuptools-65.5.1.dist-info
+# The builder's system packages, installed from uv.lock, replace the base image's
+RUN rm -rf /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin/pip* /usr/local/bin/wheel /usr/local/bin/
 
 COPY --from=builder /app/venv /venv
 COPY --from=builder /etc/robusta/playbooks/defaults /etc/robusta/playbooks/defaults
 # Copy virtual environment and application files from the build stage
 COPY --from=builder /app /app
-# remove duplicated /app/venv - already copied to /venv
-RUN rm -rf /app/venv
+# remove duplicated /app/venv - already copied to /venv - and the playbooks sources, installed into it
+RUN rm -rf /app/venv /app/playbooks
 
 # Patching CVE-2026-24049 (High): wheel path traversal vulnerability
 # Patching CVE-2026-23949 (High): jaraco.context path traversal vulnerability (vendored in setuptools)
-# The system Python gets the versions uv.lock holds, read from the venv, so the wait on new versions covers them.
-# packaging is there as wheel's dependency, which --no-deps would otherwise leave out.
-RUN /usr/local/bin/pip3 install --no-cache-dir --no-deps \
-        $(/venv/bin/python3 -m pip freeze --all | grep -E '^(packaging|pip|setuptools|wheel)==') \
-    && rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
+RUN rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
 
 # Remove vendored wheel 0.45.1 from setuptools in venv (CVE-2026-24049)
 # and virtualenv's embedded wheel 0.45.1 seed, which it only uses for Python 3.8 environments

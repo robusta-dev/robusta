@@ -9,7 +9,8 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
 ]
 dependencies = [
-    "setuptools>=83.0.0,<84",
+    # The docs build takes a release below 82, the system-python group holds the runner at 83
+    "setuptools>=81.0.0,<84",
     "colorlog>=5.0.1,<6",
     "python-json-logger>=3.0.0,<4",
     "pydantic>=2.11.7,<3",
@@ -115,18 +116,32 @@ all = [
 ]
 
 [dependency-groups]
-# What the runner's environment holds on top of the dependencies above: pip, which installs playbook
-# repositories, wheel, and what playbooks/pyproject.toml needs, since the image installs it without its dependencies
-runner = [
+# The runner image's system Python: uv sync --only-group system-python
+system-python = [
     "pip",
+    "setuptools>=83.0.0,<84",
     # Patching CVE-2026-24049 (High): wheel path traversal vulnerability
     "wheel>=0.46.2",
-    "cssselect>=1.1.0,<2",
-    "tinycss>=0.4,<0.5",
-    "rsa>=4.8,<5",
 ]
-dev = [
-    { include-group = "runner" },
+# The builtin playbooks, and pip, which installs playbook repositories
+playbooks = [
+    "pip",
+    "robusta-playbooks",
+]
+# What the runner image holds on top of the dependencies above
+runner = [
+    { include-group = "system-python" },
+    { include-group = "playbooks" },
+    # Shipped in the image for playbook repositories, nothing here imports them
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "httmock",
+]
+# The robusta command the tests run, installed on its own: uv sync --only-group robusta-cli
+robusta-cli = ["robusta-cli"]
+tests = [
+    { include-group = "playbooks" },
     "pre-commit>=2.13.0,<3",
     # Pin to fix CVE-2025-71176 (pytest < 9.0.3)
     "pytest>=9.0.3,<10",
@@ -152,8 +167,16 @@ dev = [
     "freezegun>=1.4.0,<2",
     "responses>=0.25.7,<0.26",
 ]
-# Installed only for the docs build: uv sync --extra all --group docs
+dev = [{ include-group = "tests" }]
+# What CI runs the tests with: a tabulate build that wraps column widths, on top of the test tools
+ci-tests = [
+    { include-group = "tests" },
+    "tabulate",
+]
+# Installed only for the docs build: uv sync --locked --extra all --group docs
 docs = [
+    # The docs extensions import pkg_resources, which setuptools 82 removed
+    "setuptools<82",
     "Sphinx==6.2.1",
     #"furo>=2021.11.12",
     "sphinx-autobuild>=2021.3.14,<2022",
@@ -174,18 +197,28 @@ docs = [
 ]
 
 [tool.uv]
+required-version = ">=0.14.0"
 # Resolve only versions released at least 7 days ago
 exclude-newer = "7 days"
+conflicts = [
+    [{ group = "docs" }, { group = "system-python" }],
+    [{ group = "docs" }, { group = "runner" }],
+    [{ group = "ci-tests" }, { group = "dev" }],
+    [{ group = "ci-tests" }, { group = "runner" }],
+    [{ package = "robusta-api" }, { group = "robusta-cli" }],
+]
 
 [tool.uv.exclude-newer-package]
-# To take a CVE fix sooner, add a line here for the package, and for every dependency of it that is also too new:
-# "<package>" = "<tomorrow in UTC, YYYY-MM-DD>T00:00:00Z"  # CVE-YYYY-NNNNN
-# then run: uvx uv@0.14.0 lock --upgrade-package <package>
-# make update-deps deletes each line whose date the wait above has passed.
+# To take a CVE fix sooner, add a line for the package, and for every dependency of it that is also too new,
+# dated to the upload time of the fixed release, with a comment naming the CVE, then run:
+# uv lock --upgrade-package <package>
 # Version 0.2.13 is the one that drops Poetry from prometrix
 prometrix = "2026-12-30T08:55:13Z"
 
 [tool.uv.sources]
+robusta-playbooks = { path = "playbooks", editable = true }
+tabulate = { git = "https://github.com/astanin/python-tabulate.git", rev = "b2c26bcb70e497f674b38aa7e29de12c0123708a", group = "ci-tests" }
+robusta-cli = { git = "https://github.com/robusta-dev/robusta-cli.git", rev = "d7689a9270e5996513cfa56a0f9ad8d491493a13" }
 sphinx-immaterial = { git = "https://github.com/robusta-dev/robusta-immaterial.git", rev = "c72f8a620c91acfbf7b00c9897afd0c7e34fd48c" }
 sphinx-jinja = { git = "https://github.com/robusta-dev/sphinx-jinja.git", rev = "93cd0f883707e6b755a9d1b330ec35517548cdd2" }
 

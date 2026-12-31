@@ -63,11 +63,6 @@ if [ ! -f "$PWD/deployment/playbooks/active_playbooks.yaml" ]; then
   exit 1
 fi
 
-if [ $FAST_MODE -eq 0 ]; then
-  echo "Installing builtin playbooks"
-  uv pip install --python .venv --no-deps -e ./deployment/playbooks/defaults
-fi
-
 export PLAYBOOKS_CONFIG_FILE_PATH=./deployment/playbooks/active_playbooks.yaml
 export INTERNAL_PLAYBOOKS_ROOT=./src/robusta/core/playbooks/internal
 export PLAYBOOKS_ROOT=./deployment/playbooks
