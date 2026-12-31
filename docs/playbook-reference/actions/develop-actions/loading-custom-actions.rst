@@ -33,7 +33,7 @@ Apply the change:
 
 .. code-block:: bash
 
-     helm upgrade robusta robusta/robusta --values=generated_values.yaml
+     helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 Use the Robusta CLI to load your repository:
 

@@ -62,6 +62,6 @@ Save the file and run
 .. code-block:: bash
    :name: cb-add-zulip-sink
 
-   helm upgrade robusta robusta/robusta -f generated_values.yaml
+   helm upgrade robusta robusta/robusta -f generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 You should now get alerts in Zulip!

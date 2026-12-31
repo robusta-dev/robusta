@@ -67,6 +67,6 @@ After you have configured the sink in your ``generated_values.yaml`` save the fi
 .. code-block:: bash
    :name: cb-add-yamessenger-sink
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 You should now get playbooks results in Yandex Messenger!

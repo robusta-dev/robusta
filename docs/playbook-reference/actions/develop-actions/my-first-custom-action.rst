@@ -218,7 +218,7 @@ Time to update Robusta’s config with the new generated_config.yaml:
 
 .. code-block:: bash
 
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 After a minute or two Robusta will be ready. Let's run this command to see that the new playbook is loaded:
 
@@ -285,7 +285,7 @@ Cleaning up
     robusta playbooks delete <PLAYBOOK_FOLDER> # remove the playbook we just added from Robusta
 
     # Remove "customPlaybooks" and "playbooksPersistentVolume" from you config, and then run helm upgrade
-    helm upgrade robusta robusta/robusta --values=generated_values.yaml
+    helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
 
 
 Summary

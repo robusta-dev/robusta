@@ -56,8 +56,10 @@ Add the following to your Helm values:
           value: "false"        # optional
 
     # no playbooks in this mode — many built-in actions need cluster-wide access
+    priorityBuiltinPlaybooks: []
     builtinPlaybooks: []
     customPlaybooks: []
+    namedCustomPlaybooks: null  # Helm merges maps, so {} would keep the ones in generated_values.yaml
     enablePlatformPlaybooks: false
 
     # Robusta-managed Prometheus alerts sync PrometheusRule CRs in the installation
@@ -81,6 +83,7 @@ Then install:
     helm upgrade --install robusta robusta/robusta \
       -f generated_values.yaml \
       -f scoped-values.yaml \
+      --set clusterName=<YOUR_CLUSTER_NAME> \
       -n robusta --create-namespace
 
 For multiple instances, repeat per namespace with a **unique** ``clusterName`` per install (each
