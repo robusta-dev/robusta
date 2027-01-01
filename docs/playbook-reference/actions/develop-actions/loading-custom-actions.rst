@@ -43,7 +43,7 @@ Wait for the new runner pod, then copy your repository into its storage director
      RUNNER_POD=$(kubectl get pods -l robustaComponent=runner --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
      kubectl cp ./my-playbooks-project-root $RUNNER_POD:/etc/robusta/playbooks/storage -c runner
 
-Add ``-n <namespace>`` to these ``kubectl`` commands if Robusta isn't in your current namespace.
+Add ``-n <namespace>`` to the ``helm`` and ``kubectl`` commands on this page if Robusta isn't in your current namespace.
 
 A new copy does not remove files you deleted or renamed locally. In that case, remove the old copy before you copy again:
 
