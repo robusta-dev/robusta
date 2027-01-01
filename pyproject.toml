@@ -208,7 +208,7 @@ conflicts = [
 # each dated to the first whole second after the upload of that release's last file, with the reason (the CVE) in a
 # comment on the same line, then run: uv lock --upgrade-package <package>
 [tool.uv.exclude-newer-package]
-prometrix = "2026-12-30T08:55:14Z"  # 0.2.13 raises its pydantic and urllib3 floors for CVE-2021-29510 and CVE-2026-44431/44432; ours are higher already, so this only lets the ==0.2.13 pin resolve
+prometrix = "2026-12-30T08:55:14Z"  # 0.2.13 was already pinned before the 7-day wait was added
 
 [tool.uv.sources]
 robusta-playbooks = { path = "playbooks", editable = true }
