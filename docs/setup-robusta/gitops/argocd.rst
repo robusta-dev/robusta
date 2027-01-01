@@ -6,7 +6,7 @@ This tutorial installs Robusta with `ArgoCD <https://argoproj.github.io/cd>`_.
 Prerequisites
 ---------------------
 * A Kubernetes cluster with ArgoCD
-* A ``generated_values.yaml`` file. Follow the :ref:`Generate a Config` tutorial to generate this.
+* A ``generated_values.yaml`` file. The :ref:`install wizard <install>` generates this.
 
 .. include:: ../_questions.rst
 
@@ -107,7 +107,11 @@ Finish installing
 ^^^^^^^^^^^^^^^^^
 Click the **create** button. Then choose **all** and press the **sync** button.
 
-Finally, run ``robusta logs`` from your cli and make sure there is no error.
+Finally, check the runner logs and make sure there is no error:
+
+.. code-block:: bash
+
+    kubectl logs deployment/<application-name>-runner -c runner -n <namespace>
 
 .. image:: /images/argocd_sync_all.png
    :align: center

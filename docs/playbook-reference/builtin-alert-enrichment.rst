@@ -31,12 +31,12 @@ Testing Alert Enrichment
 
    kubectl apply -f https://raw.githubusercontent.com/robusta-dev/kubernetes-demos/main/pending_pods/pending_pod_resources.yaml
 
-2. Trigger a Prometheus alert immediately:
+2. Trigger a Prometheus alert immediately: send AlertManager a test alert as shown in the **AlertManager API** tab of :ref:`Verify it Works <send-alertmanager-test-alert>`, with these labels for the pod you deployed (find its name with ``kubectl get pods``):
 
-.. code-block:: bash
+.. code-block:: json
    :name: cb-trigger-prometheus-alert
 
-   robusta playbooks trigger prometheus_alert alert_name=KubePodCrashLooping namespace=default pod_name=example-pod
+   {"alertname": "KubePodCrashLooping", "severity": "critical", "namespace": "default", "pod": "<pod-name>"}
 
 .. admonition:: Example Enriched Alert
 

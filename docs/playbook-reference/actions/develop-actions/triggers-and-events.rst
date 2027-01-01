@@ -76,13 +76,14 @@ Here is the Robusta event hierarchy:
     However, at runtime the alert must contain a relevant label in order to map the alert to the relevant
     Kubernetes object.
 
-Writing Actions that Support Manual Triggers
+Writing Actions that Run on Request
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-You're writing a playbook action and you'd like to support :ref:`manual triggers`. It's easy.
+The Robusta UI and :doc:`external webhooks </playbook-reference/triggers/webhook>` can ask the runner to run an action
+on a resource they name.
 
-All classes above with names like ``PodEvent`` support manual triggers automatically. When running the manual trigger
-specify the pod's name and Robusta will generate an artificial event.
+All classes above with names like ``PodEvent`` support this automatically. The request specifies the pod's name and
+Robusta generates an artificial event.
 
-On the other hand, events like ``PodChangeEvent`` don't support manual triggers. ``PodChangeEvent`` cannot be generated
+On the other hand, events like ``PodChangeEvent`` don't support it. ``PodChangeEvent`` cannot be generated
 artificially because it requires two versions of the pod - a before and after version.
 

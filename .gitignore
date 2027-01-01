@@ -9,6 +9,7 @@ src/dist/
 *.egg-info/
 *.pyc
 venv/
+.venv/
 docs/_build
 .DS_Store
 staging.environment.env
@@ -20,7 +21,6 @@ generated_values*.yaml
 skaffold.dev.yaml
 tests/last_used_tag.txt
 pytest.ini
-gen-config-test
 tmp/
 
 **/.claude/settings.local.json

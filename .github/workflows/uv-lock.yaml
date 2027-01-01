@@ -1,0 +1,20 @@
+name: uv lock
+
+# Checks uv.lock against the wait on new package versions. The weekly run, from master, pushes a branch
+# without the exceptions to the wait that are no longer needed, and links it from an issue.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  uv-lock:
+    uses: HolmesGPT/holmesgpt/.github/workflows/uv-lock.yaml@159e5512f1b2aaec6f9eca74b667ee80c8cd6846
+    permissions:
+      contents: write # scheduled runs only; other runs reduce it to read
+      issues: write # scheduled runs only

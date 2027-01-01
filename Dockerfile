@@ -4,8 +4,7 @@ ENV PATH="/root/.local/bin/:$PATH"
 
 RUN apt-get update \
     && dpkg --add-architecture arm64 \
-    && apt-get install -y --no-install-recommends curl gcc patch \
-    && pip3 install --no-cache-dir --upgrade pip \
+    && apt-get install -y --no-install-recommends curl patch \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir /app
@@ -13,37 +12,32 @@ WORKDIR /app
 
 ENV ENV_TYPE=DEV
 
-# Create and activate virtual environment
-RUN python -m venv /app/venv --upgrade-deps && \
-    . /app/venv/bin/activate
-
+# The ENV lines below put the project environment on PATH. uv sync creates it and installs pip into it, at the version in uv.lock.
 ENV VIRTUAL_ENV=/app/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# Install Poetry in its own environment, at the version CI uses
-COPY .github/poetry-requirements.txt /tmp/poetry-requirements.txt
-RUN /usr/local/bin/python3 -m venv /opt/poetry \
-    && /opt/poetry/bin/pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/poetry-requirements.txt \
-    && ln -s /opt/poetry/bin/poetry /usr/local/bin/poetry
-RUN poetry config virtualenvs.create false
+# The floor of required-version in pyproject.toml; move the two together
+COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /usr/local/bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/app/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
 
-# Install gcc to compile ruamel.yaml.clib, wheel is missing.
-RUN pip3 install --no-cache-dir ruamel.yaml.clib==0.2.8
+# The dependency layers take only these two files, so that a source or playbook change keeps them cached.
+# --frozen installs from uv.lock as it is; the last uv sync checks it against the projects.
+COPY pyproject.toml uv.lock /app/
+# The system Python's pip, setuptools and wheel, at the versions in uv.lock
+RUN UV_PROJECT_ENVIRONMENT=/usr/local uv sync --frozen --only-group system-python --inexact
 
-# Install project dependencies
-COPY pyproject.toml poetry.lock /app/
-RUN poetry install --no-root --without dev --extras "all"
+# Install project dependencies from uv.lock, without the project and the builtin playbooks
+RUN uv sync --frozen --no-install-local --no-dev --group runner --extra all
 
-# Copy project source code
+# Copy project and builtin playbooks source code
 COPY src/ /app/src
-RUN poetry install --without dev --extras "all"
+COPY playbooks/ /app/playbooks
+RUN uv sync --locked --no-dev --group runner --extra all --no-editable-package robusta-playbooks
 
-# Install playbooks
+# The runner reads the builtin playbooks' package name from here; the code runs from the copy uv installed
 COPY playbooks/ /etc/robusta/playbooks/defaults
-RUN pip install --no-cache-dir /etc/robusta/playbooks/defaults
-
-# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
-RUN pip install --no-cache-dir "wheel>=0.46.2"
 
 # Fixes k8s library bug - see https://github.com/kubernetes-client/python/issues/1867#issuecomment-1353813412
 RUN find /app/venv/lib/python*/site-packages/kubernetes/client/rest.py -type f -exec sed -i 's:^\(.*logger.*\)$:#\1:' {} \;
@@ -53,8 +47,8 @@ RUN find /app/venv/lib/python*/site-packages/kubernetes/client/rest.py -type f -
 RUN echo ">>> don't deep-copy configuration for local_vars_configuration in models"
 COPY scripts/client_configuration_get_default_patch.diff /app/client_configuration_get_default_patch.diff
 RUN patch "/app/venv/lib/python3.11/site-packages/kubernetes/client/configuration.py" "/app/client_configuration_get_default_patch.diff"
-RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration.get_default_copy()/local_vars_configuration = Configuration.get_default()/g'
-RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration()/local_vars_configuration = Configuration.get_default()/g'
+RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -name '*.py' -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration.get_default_copy()/local_vars_configuration = Configuration.get_default()/g'
+RUN find "/app/venv/lib/python3.11/site-packages/kubernetes/client/models/" -type f -name '*.py' -print0 | xargs -0 sed -i 's/local_vars_configuration = Configuration()/local_vars_configuration = Configuration.get_default()/g'
 
 # kubectl: CVE-patched static binary (see scripts/build_go_binaries.sh).
 # dpkg picks the target arch without BuildKit's TARGETARCH.
@@ -92,7 +86,6 @@ WORKDIR /app
 # CVE-2026-24882 (High).
 RUN apt-get update \
     && dpkg --add-architecture arm64 \
-    && pip3 install --no-cache-dir --upgrade pip \
     && apt-get install -y --no-install-recommends git openssh-client curl fonts-dejavu-core apt-transport-https \
     && apt-get install -y --no-install-recommends libexpat1 libc6 libc-bin libcap2 libpcre2-8-0 zlib1g libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
@@ -129,23 +122,17 @@ RUN git config --global core.symlinks false
 
 # Temporary setuptools CVE fix untill python:3.12-slim image will be used.
 RUN rm -rf /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-65.5.0-py3-none-any.whl
-RUN rm -rf /usr/local/lib/python3.11/site-packages/setuptools-65.5.1.dist-info
-
-# Patching CVE-2026-24049 (High): wheel path traversal vulnerability
-# Patching CVE-2026-23949 (High): jaraco.context path traversal vulnerability (vendored in setuptools)
-RUN pip3 install --no-cache-dir "wheel>=0.46.2" "setuptools>=80.10.1" \
-    && rm -rf /usr/local/lib/python3.11/site-packages/setuptools/_vendor/wheel-0.45.1.dist-info
+# The builder's system packages, installed from uv.lock, replace the base image's
+RUN rm -rf /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin/pip* /usr/local/bin/wheel /usr/local/bin/
 
 COPY --from=builder /app/venv /venv
 COPY --from=builder /etc/robusta/playbooks/defaults /etc/robusta/playbooks/defaults
 # Copy virtual environment and application files from the build stage
 COPY --from=builder /app /app
-# remove duplicated /app/venv - already copied to /venv
-RUN rm -rf /app/venv
-# Remove vendored wheel 0.45.1 from setuptools in venv (CVE-2026-24049)
-# and virtualenv's embedded wheel 0.45.1 seed, which it only uses for Python 3.8 environments
-RUN rm -rf /venv/lib/python3.11/site-packages/setuptools/_vendor/wheel* \
-    /venv/lib/python3.11/site-packages/virtualenv/seed/wheels/embed/wheel-0.45.1-py3-none-any.whl
+# remove duplicated /app/venv - already copied to /venv - and the playbooks sources, installed into it
+RUN rm -rf /app/venv /app/playbooks
 
 # Set up kubectl
 COPY --from=builder /usr/local/bin/kubectl /usr/bin/kubectl

@@ -93,8 +93,8 @@ def kind_cluster(pytestconfig, tmp_path_factory):
 @pytest.fixture
 def robusta(slack_channel: SlackChannel, kind_cluster: str, tmp_path_factory, request, pytestconfig):
     robusta = RobustaController(pytestconfig.getoption("image"))
-    values_path = tmp_path_factory.mktemp("gen_config", numbered=False) / "./gen_values.yaml"
-    robusta.gen_config(
+    values_path = tmp_path_factory.mktemp("values", numbered=False) / "./values.yaml"
+    robusta.write_values(
         slack_api_key=CONFIG.PYTEST_IN_CLUSTER_SLACK_TOKEN,
         slack_channel=CONFIG.PYTEST_SLACK_CHANNEL,
         output_path=str(values_path),

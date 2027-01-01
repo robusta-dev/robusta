@@ -14,7 +14,12 @@ actions for use in :ref:`customPlaybooks<customPlaybooks>`.
 
     * Robusta starts
     * Robusta's configuration changes
-    * ``robusta playbooks reload`` is run
+
+    To pick up new commits or a new package without changing the configuration, restart the runner:
+
+    .. code-block:: bash
+
+        kubectl rollout restart deployment/robusta-runner
 
 External actions are loaded using the ``playbookRepos`` Helm value, with either HTTPs or SSH
 in the case of git repositories, and appropriate URLs in the case of externally hosted

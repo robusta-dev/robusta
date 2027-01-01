@@ -20,7 +20,7 @@ done
 
 if [ "$FAST_MODE" = false ]; then
     cecho "Installing test dependencies"
-    poetry install --extras=all
+    uv sync --locked --extra all
 
     cecho "Building robusta image to test"
     OUTPUT=$(skaffold build --quiet -o '{{(index .Builds 0).Tag }}' 2>&1) || {
@@ -53,7 +53,7 @@ if [ "$FAST_MODE" = true ]; then
     args+=("--no-delete-cluster")
 fi
 
-CMD="poetry run pytest -s -rsx --image=\"$TAG\" ${args[*]}"
+CMD="uv run --no-sync pytest -s -rsx --image=\"$TAG\" ${args[*]}"
 cecho "Running tests with pytest: $CMD"
 # -o log_cli=true --capture=tee-sys
 cecho "To see logging output from tests themselves, run with --log-cli-level=DEBUG or --log-cli-level=INFO"

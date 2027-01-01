@@ -1,17 +1,9 @@
 Verify it Works
 ^^^^^^^^^^^^^^^^^^^
 
-Send a dummy alert to AlertManager:
+Send a test alert to AlertManager. AlertManager also sends it to any other receiver its routes match, such as a paging service.
 
 .. tab-set::
-
-    .. tab-item:: Robusta CLI
-
-        If you have the Robusta CLI installed, you can send a test alert using the following command:
-
-        .. code-block:: bash
-
-            robusta demo-alert
 
     .. tab-item:: Robusta UI
 
@@ -34,6 +26,26 @@ Send a dummy alert to AlertManager:
            :width: 600
            :align: center
 
+    .. tab-item:: AlertManager API
+
+        Find the AlertManager Service and forward a local port to it:
+
+        .. code-block:: bash
+
+            kubectl get svc -A | grep -i alertmanager
+            kubectl port-forward -n <alertmanager-namespace> svc/<alertmanager-service> 9093:9093
+
+        In a second terminal, send a test alert about one of your pods:
+
+        .. code-block:: bash
+
+            curl -X POST http://localhost:9093/api/v2/alerts \
+              -H "Content-Type: application/json" \
+              -d '[{"labels": {"alertname": "KubePodNotReady", "severity": "critical", "namespace": "<pod-namespace>", "pod": "<pod-name>"},
+                    "annotations": {"summary": "Test alert", "description": "Nothing is wrong. This alert resolves on its own."}}]'
+
+        If AlertManager runs outside the cluster, skip the port-forward and send the request to its address. Also add a ``cluster_name`` or ``cluster`` label to the alert's ``labels``, matching the ``clusterName`` Helm value of the cluster's Robusta installation, so the alert reaches that installation.
+
 If everything is setup properly, this alert will reach Robusta. It will show up in the Robusta UI, Slack, and other configured sinks.
 
 .. note::
@@ -43,7 +55,7 @@ If everything is setup properly, this alert will reach Robusta. It will show up 
 .. details:: I configured AlertManager, but I'm not receiving alerts?
     :class: warning
 
-    Try sending a demo-alert as described above. If nothing arrives, check:
+    Try sending a test alert as described above. If nothing arrives, check:
 
     1. AlertManager UI status page - verify that your config was picked up
     2. kube-prometheus-operator logs (if relevant)
