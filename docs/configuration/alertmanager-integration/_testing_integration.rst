@@ -44,7 +44,7 @@ Send a test alert to AlertManager. AlertManager also sends it to any other recei
               -d '[{"labels": {"alertname": "KubePodNotReady", "severity": "critical", "namespace": "<pod-namespace>", "pod": "<pod-name>"},
                     "annotations": {"summary": "Test alert", "description": "Nothing is wrong. This alert resolves on its own."}}]'
 
-        If AlertManager runs outside the cluster, skip the port-forward and send the request to its address.
+        If AlertManager runs outside the cluster, skip the port-forward and send the request to its address. Also add a ``cluster_name`` or ``cluster`` label to the alert's ``labels``, matching the ``clusterName`` Helm value of the cluster's Robusta installation, so the alert reaches that installation.
 
 If everything is setup properly, this alert will reach Robusta. It will show up in the Robusta UI, Slack, and other configured sinks.
 

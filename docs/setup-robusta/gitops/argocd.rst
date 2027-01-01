@@ -111,7 +111,7 @@ Finally, check the runner logs and make sure there is no error:
 
 .. code-block:: bash
 
-    kubectl logs deployment/robusta-runner -c runner -n <namespace>
+    kubectl logs deployment/<application-name>-runner -c runner -n <namespace>
 
 .. image:: /images/argocd_sync_all.png
    :align: center
