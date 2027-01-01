@@ -12,7 +12,7 @@ Simulating Alerts
 ---------------------------------------------
 
 .. robusta-action:: playbooks.robusta_playbooks.prometheus_simulation.prometheus_alert
-    :manual-trigger-only:
+    :hide-example-config:
 
 Simulating an alert from the Robusta UI is off by default. To turn it on, add ``prometheus_alert`` to ``lightActions`` in your Helm values. Keep the other entries of the default list when you override it.
 

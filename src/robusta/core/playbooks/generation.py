@@ -61,29 +61,6 @@ class ExamplesGenerator:
             raise Exception(f"Don't know how to generate an example trigger for {name}")
         return [self.triggers_to_yaml[t] for t in triggers]
 
-    @classmethod
-    def get_manual_trigger_cmd(cls, action: Action) -> str:
-        action_params_sample = ""
-        if action.params_type:
-            required: List[str] = action.params_type.schema().get("required", [])
-            for field in required:
-                action_params_sample = action_params_sample + f" {field}={field.upper()}"
-
-        if action.event_type.__name__ == "ExecutionBaseEvent":
-            return f"robusta playbooks trigger {action.action_name} {action_params_sample}"
-
-        from_params_parameters_class = getattr(action, "from_params_parameter_class", None)
-        if not from_params_parameters_class:
-            return ""
-
-        cmd = f"robusta playbooks trigger {action.action_name}"
-        from_params_k8s_type = from_params_parameters_class.schema()["title"].replace("Attributes", "").upper()
-        required_fields: List[str] = from_params_parameters_class.schema()["required"]
-        for field in required_fields:
-            cmd = cmd + f" {field}={from_params_k8s_type}_{field.upper()}"
-
-        return cmd + f" {action_params_sample}"
-
     def get_supported_triggers(self, action: Action) -> List[str]:
         """
         Get supported triggers for docs.

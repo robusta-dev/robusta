@@ -17,7 +17,6 @@ You can trigger Robusta playbooks on the following events:
    Prometheus and AlertManager <prometheus>
    Scheduled <scheduled>
    Webhooks <webhook>
-   Manual Triggers <manual-triggers>
    ElasticSearch <elasticsearch>
 
 
@@ -42,11 +41,6 @@ You can trigger Robusta playbooks on the following events:
     .. grid-item-card:: :octicon:`cpu;1em;` Webhook Triggers
         :class-card: sd-bg-light sd-bg-text-light
         :link: webhook
-        :link-type: doc
-
-    .. grid-item-card:: :octicon:`cpu;1em;` Manual Triggers
-        :class-card: sd-bg-light sd-bg-text-light
-        :link: manual-triggers
         :link-type: doc
 
     .. grid-item-card:: :octicon:`cpu;1em;` ElasticSearch Monitors

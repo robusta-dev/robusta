@@ -257,7 +257,7 @@ Testing Your Integration
 
 Each alert source has specific testing methods:
 
-* **Standard AlertManager**: Use ``robusta demo-alert`` command
+* **Standard AlertManager**: Use **Simulate Alert** in the Robusta UI, or send a request to AlertManager's API, as described in :doc:`AlertManager - in-cluster </configuration/alertmanager-integration/alert-manager>`
 * **Cloud Services**: Check the specific service's documentation for test procedures
 * **Custom API**: Use the curl example above with test data
 

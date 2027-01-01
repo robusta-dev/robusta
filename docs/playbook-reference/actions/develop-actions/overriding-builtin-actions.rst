@@ -20,8 +20,4 @@ For example, if you want to override the ``resource_babysitter`` action:
 
 1. Create a playbooks package for your action.
 2. Create a new ``resource_babysitter`` action inside it.
-3. Push the playbooks package:
-
-.. code-block:: bash
-
-    robusta playbooks push ./my-custom-playbooks-package
+3. Copy the playbooks package into the runner pod, as described in :ref:`Loading Custom Actions into Robusta`.

@@ -290,7 +290,7 @@ Here is an example remediation action:
 
 ## 📒 Installing Robusta
 
-Robusta is installed with Helm. For convenience, we provide a CLI wizard to generate Helm values.
+Robusta is installed with Helm. The install wizard in the Robusta UI generates your Helm values.
 
 You can install Robusta alongside your existing Prometheus, or as an all-in-one bundle with Robusta and a preconfigured `kube-prometheus-stack`.
 

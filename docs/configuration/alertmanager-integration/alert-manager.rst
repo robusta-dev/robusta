@@ -12,6 +12,8 @@ Send Alerts to Robusta
 
 .. include:: ./_alertmanager-config.rst
 
+.. _send-alertmanager-test-alert:
+
 .. include:: ./_testing_integration.rst
 
 .. include:: ./_pull_integration.rst

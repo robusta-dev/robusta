@@ -168,32 +168,24 @@ Before we proceed, we need to enable local playbook repositories in Robusta.
 
 Follow this quick guide to learn how to package your python file for Robusta: :ref:`Creating Playbook Repositories`
 
-Let’s push the new action to Robusta
+Follow :ref:`Loading Custom Actions into Robusta` to enable persistent playbooks storage and copy your repository into the runner pod. Use your repository's folder name, here ``robusta-pending-pod-playbook``, in place of ``my-playbooks-project-root``.
 
-.. code-block:: bash
+.. note::
 
-    robusta playbooks push <PATH_TO_LOCAL_PLAYBOOK_FOLDER>
+    Add ``-n <namespace>`` to the ``kubectl`` and ``helm`` commands that read or change Robusta if it isn't installed in your current namespace.
 
 Use this useful debugging commands to make sure your action ( ``report_scheduling_failure``) is loaded:
 
 .. code-block:: bash
 
-    $ robusta logs # get robusta logs, see errors, see our playbook loaded
+    $ kubectl logs deployment/robusta-runner -c runner # see errors, see our playbook loaded
 
     ...
     2022-08-03 10:53:14.116 INFO     importing actions from my_playbook_repo.report_scheduling_failure
     ...
 
-    $ robusta playbooks list-dirs  # get see if you custom action package was loaded
-
-    ======================================================================
-    Listing playbooks directories
-    ======================================================================
-    ======================================================================
-    Stored playbooks directories:
-     robusta-pending-pod-playbook
-
-    ======================================================================
+    $ kubectl exec deployment/robusta-runner -c runner -- ls /etc/robusta/playbooks/storage # your custom action package should be among the entries
+    robusta-pending-pod-playbook
 
 Connecting the trigger to the action - a **playbook** is born!
 ---------------------------------------------------------------
@@ -224,20 +216,14 @@ After a minute or two Robusta will be ready. Let's run this command to see that 
 
 .. code-block:: bash
 
-    $ robusta logs # get robusta logs, see no errors
+    $ kubectl logs deployment/robusta-runner -c runner # see no errors
     ...
     ...
-    $ robusta playbooks list # see all the playbooks. Run it after a few minutes
-    ...
-    --------------------------------------
-    triggers:
-    - on_event_create: {}
-
-    actions:
-    - report_scheduling_failure: {}
-
-    --------------------------------------
-    ...
+    $ kubectl get secret robusta-playbooks-config-secret -o jsonpath='{.data.active_playbooks\.yaml}' | base64 -d | grep -B1 -A2 report_scheduling_failure # see your playbook
+      - actions:
+        - report_scheduling_failure: {}
+        triggers:
+        - on_event_create: {}
 
 Great!
 
@@ -282,7 +268,7 @@ Cleaning up
 .. code-block:: bash
 
     kubectl delete pod nginx # delete the pod
-    robusta playbooks delete <PLAYBOOK_FOLDER> # remove the playbook we just added from Robusta
+    kubectl exec deployment/robusta-runner -c runner -- rm -rf /etc/robusta/playbooks/storage/robusta-pending-pod-playbook # remove the playbook we just added from Robusta
 
     # Remove "customPlaybooks" and "playbooksPersistentVolume" from you config, and then run helm upgrade
     helm upgrade robusta robusta/robusta --values=generated_values.yaml --set clusterName=<YOUR_CLUSTER_NAME>
